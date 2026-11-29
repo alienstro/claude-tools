@@ -10,7 +10,8 @@ import re
 import sys
 from pathlib import Path
 
-MIN_EDGE_LIVE = 3
+MIN_HAPPY_LIVE = 4
+MIN_EDGE_LIVE = 6
 MIN_EDGE_AREAS = 3
 MUST_AREAS = ("Errors", "Lifecycle")
 CHECKED = ("PASS", "FAIL")
@@ -80,6 +81,9 @@ def main(comment_path, cases_path):
     for p in ("new", "power"):
         if not any(r.get("kind") == "happy" and r.get("persona") == p and mark(r) in LIVE for r in happy):
             errs.append(f"no live happy row as the {p} persona")
+    happy_live = sum(mark(r) in LIVE for r in happy)
+    if happy_live < MIN_HAPPY_LIVE:
+        errs.append(f"{happy_live} happy-path rows ran live; need {MIN_HAPPY_LIVE} or more")
 
     for r in edge:
         if r.get("area") not in areas:

@@ -136,8 +136,9 @@ both results. A flaky row is not a pass. Section 7 gives its verdict.
 Before you write the verdict, count the rows that ran live. Do not post a comment that
 fails this check. Run the missing rows first.
 
-- Happy-path rows: two or more, one for each persona, and each one ran live.
-- Edge rows that ran live: three or more, from three or more areas.
+- Happy-path rows that ran live: four or more, with at least one for each persona.
+  Happy, acceptance and branch rows all count.
+- Edge rows that ran live: six or more, from three or more areas.
 - An Errors row and a Lifecycle row, or a reason under "Not applicable".
 - Each area of section 2 has a row, or a reason under "Not applicable".
 - Each "not run" row names the emulation method that you tried, or why no method works.
@@ -166,7 +167,7 @@ point here.
   symptom shows on another path in the same build, and give that path's exact steps.
 - **Note:** a row fails in a feature that the issue does not change. Put it under "Notes"
   and offer to file it with `create-issue`.
-- **BLOCKED:** a happy-path or acceptance row cannot run live, or fewer than three edge
+- **BLOCKED:** a happy-path or acceptance row cannot run live, or fewer than six edge
   rows ran live after you tried each emulation method and each way in **Make the live
   state** (`SKILL.md`, step 5). Comment what passed and the open live step, and leave the
   status. Other edge rows that cannot run go

@@ -115,33 +115,31 @@ skill does by hand what GitHub does not do for `dev`.
    Run the board script again with `--dry-run`. It must say `already set` for each board.
 
 8. **Close the Orca worktree.** Do this step only when the PR is merged. Skip it when the PR is
-   open, because the agent can still need to fix review comments.
-   - Find the worktree with `orca worktree show --worktree issue:<issue> --json`. If none
-     matches, try `branch:<PR head branch>`. If none matches again, skip this step.
-   - Stop and tell the user when `isMainWorktree` is `true`, or when `path` contains the
-     current directory of this session.
-   - Look for unsaved work. Removal deletes the folder, and work that is not pushed is lost:
-
-     ```sh
-     git -C <path> status --porcelain
-     git -C <path> log --oneline @{u}..HEAD 2>/dev/null || git -C <path> log --oneline origin/HEAD..HEAD
-     ```
-
-     If either command prints lines, show them to the user and ask before you continue.
-     Use `--force` on `orca worktree rm` only after the user says yes.
+   open, because the agent can still need to fix review comments. This step is not optional:
+   a merged issue that keeps its worktree leaves an idle agent and a stale folder in Orca.
    - If a `handoff-issue` watch for this agent runs in this session, stop it with `TaskStop`.
      A watch that stays on reports a false `QUIET` after 5 minutes.
-   - Stop the agent session, then remove the worktree. Keep the branch, unless the user asks
-     for `--delete-branch`:
+   - Run the script. It finds the worktree by `issue:<issue>`, then by `branch:<PR head branch>`,
+     and checks that the worktree belongs to `<owner>/<name>`, because the `issue:` selector
+     also matches an issue of the same number in another repository. It then does the checks,
+     closes the terminals, removes the worktree, keeps the branch, and checks that the folder
+     is gone:
 
      ```sh
-     orca terminal list --worktree <selector> --json | jq '.result.totalCount'
-     orca terminal close --worktree <selector> --all --json
-     orca worktree rm --worktree <selector> --json
+     bash ~/.claude/skills/close-issue/scripts/remove_worktree.sh <owner>/<name> <issue> <PR head branch>
      ```
 
-   - Check that `test -d <path>` fails and that `orca worktree list --json` has no row with
-     this `path`.
+   - Exit 0 prints `removed <path>` or `no worktree`. Exit 2 means the main worktree or the
+     worktree of this session: stop and tell the user. Exit 3 prints the unsaved work: show it
+     to the user, and run the script again with `--force` only after the user says yes.
+
+**Several issues in one run.** Do steps 5, 6 and 8 for each issue in the same loop, so that a
+long run or a context compaction cannot stop the run after the close and before the removal.
+At the end, run this check. It must print no row for an issue of this run:
+
+```sh
+orca worktree list --json | jq -r '.. | objects | select(.linkedIssue? != null) | "\(.linkedIssue) \(.path)"'
+```
 
 ## Report
 
@@ -174,7 +172,7 @@ PR #<pr> has no issue, so no issue changed.
 ```
 
 Write "no change" in a row when the link or the state was already there. Leave out the two
-worktree rows when step 8 found no worktree or the PR is still open.
+worktree rows only when the script printed `no worktree` or the PR is still open.
 
 ## Rules
 

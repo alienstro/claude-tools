@@ -27,19 +27,24 @@ HAPPY = """### Happy path
 |---|---|---|---|---|---|---|---|---|
 | 1 | happy | new | Home | a | b | b | Playwright: 1-a.png | ✅ |
 | 2 | happy | power | Home | a | b | b | Playwright: 1-b.png | ✅ |
+| 3 | acceptance | new | Home | a | b | b | Playwright: 1-c.png | ✅ |
+| 4 | branch | power | Home | a | b | b | Playwright: 1-d.png | ✅ |
 """
 
 EDGE = """### Edge cases
 | # | Area | Persona | Screen | Step | Expected | Actual | Proof | Result |
 |---|---|---|---|---|---|---|---|---|
-| 3 | Data | new | Home | a | b | b | Playwright: 1-c.png | ✅ |
-| 4 | Errors | - | Home | a | b | b | Playwright: 1-d.png | ✅ |
-| 5 | Lifecycle | power | Home | a | b | b | text: list is empty before and after | ✅ |
-| 6 | Timing | - | Home | a | b | not run: needs a real device; tried: none possible | - | ⏭️ |
+| 5 | Data | new | Home | a | b | b | Playwright: 1-e.png | ✅ |
+| 6 | Data | power | Home | a | b | b | Playwright: 1-f.png | ✅ |
+| 7 | Errors | - | Home | a | b | b | Playwright: 1-g.png | ✅ |
+| 8 | Errors | new | Home | a | b | b | Playwright: 1-h.png | ✅ |
+| 9 | Lifecycle | power | Home | a | b | b | text: list is empty before and after | ✅ |
+| 10 | Lifecycle | new | Home | a | b | b | Playwright: 1-i.png | ✅ |
+| 11 | Timing | - | Home | a | b | not run: needs a real device; tried: none possible | - | ⏭️ |
 """
 
 NA = "**Not applicable:** Roles and plans: the page has one role\n"
-COVERAGE = ("**Coverage:** happy path 2/2 · edge cases 3/3 live, 1 not run"
+COVERAGE = ("**Coverage:** happy path 4/4 · edge cases 6/6 live, 1 not run"
             " · edge areas: Data, Lifecycle, Errors\n")
 
 
@@ -71,11 +76,17 @@ class CheckCoverage(unittest.TestCase):
         self.assertIn("power", out)
 
     def test_too_few_live_edge_rows_fails(self):
-        edge = EDGE.replace("| 3 | Data | new | Home | a | b | b | Playwright: 1-c.png | ✅ |\n", "")
+        edge = EDGE.replace("| 5 | Data | new | Home | a | b | b | Playwright: 1-e.png | ✅ |\n", "")
         na = "**Not applicable:** Roles and plans: one role; Data: no input\n"
         code, out = self.run_check(comment(edge=edge, na=na))
         self.assertEqual(code, 1)
-        self.assertIn("3 or more", out)
+        self.assertIn("5 edge rows ran live; need 6 or more", out)
+
+    def test_too_few_live_happy_rows_fails(self):
+        happy = HAPPY.replace("| 4 | branch | power | Home | a | b | b | Playwright: 1-d.png | ✅ |\n", "")
+        code, out = self.run_check(comment(happy=happy, coverage=COVERAGE.replace("4/4", "3/3")))
+        self.assertEqual(code, 1)
+        self.assertIn("3 happy-path rows ran live; need 4 or more", out)
 
     def test_area_with_no_row_and_no_reason_fails(self):
         code, out = self.run_check(comment(na=""))
@@ -93,25 +104,25 @@ class CheckCoverage(unittest.TestCase):
         self.assertIn("tried:", out)
 
     def test_live_row_without_proof_fails(self):
-        code, out = self.run_check(comment(edge=EDGE.replace("Playwright: 1-c.png", "-")))
+        code, out = self.run_check(comment(edge=EDGE.replace("Playwright: 1-e.png", "-")))
         self.assertEqual(code, 1)
         self.assertIn("proof", out.lower())
 
     def test_pass_with_flaky_row_fails(self):
-        code, out = self.run_check(comment(edge=EDGE.replace("1-d.png | ✅", "1-d.png | ⚠️")))
+        code, out = self.run_check(comment(edge=EDGE.replace("1-g.png | ✅", "1-g.png | ⚠️")))
         self.assertEqual(code, 1)
         self.assertIn("PASS", out)
 
     def test_fail_verdict_may_have_failed_rows(self):
-        edge = EDGE.replace("1-d.png | ✅", "1-d.png | ❌")
-        cov = COVERAGE.replace("edge cases 3/3", "edge cases 2/3")
+        edge = EDGE.replace("1-g.png | ✅", "1-g.png | ❌")
+        cov = COVERAGE.replace("edge cases 6/6", "edge cases 5/6")
         code, out = self.run_check(comment(verdict="FAIL", edge=edge, coverage=cov))
         self.assertEqual(code, 0, out)
 
     def test_wrong_coverage_line_fails_and_prints_the_right_one(self):
-        code, out = self.run_check(comment(coverage=COVERAGE.replace("2/2", "5/5")))
+        code, out = self.run_check(comment(coverage=COVERAGE.replace("4/4", "5/5")))
         self.assertEqual(code, 1)
-        self.assertIn("happy path 2/2", out)
+        self.assertIn("happy path 4/4", out)
 
 
 if __name__ == "__main__":

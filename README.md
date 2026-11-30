@@ -1,11 +1,12 @@
 # Claude tools
 
-These are my custom tools for [Claude Code](https://claude.com/claude-code): skills and hooks.
+These are my custom tools for [Claude Code](https://claude.com/claude-code): skills, hooks and my global `CLAUDE.md`.
 
 ```text
 claude-tools/
-├── skills/   One folder for each skill, with a SKILL.md file. Install into ~/.claude/skills/.
-└── hooks/    Scripts that Claude Code runs on events. Install into ~/.claude/hooks/.
+├── skills/     One folder for each skill, with a SKILL.md file. Install into ~/.claude/skills/.
+├── hooks/      Scripts that Claude Code runs on events. Install into ~/.claude/hooks/.
+└── claude-md/  My global CLAUDE.md and the RTK.md that it imports. Install into ~/.claude/.
 ```
 
 ## Install
@@ -101,3 +102,15 @@ Restart Claude Code, or open `/hooks`, to load the hook.
 Set `CONTEXT_GUARD_LIMIT` to change the limit, for example `CONTEXT_GUARD_LIMIT=200000`. A new session starts at about 70k tokens (system prompt, tools and skills), so a 300k limit leaves about 230k for work.
 
 Close the old tab after each handoff.
+
+## Global `CLAUDE.md`
+
+`claude-md/CLAUDE.md` holds my rules for each project: the writing style (ASD-STE100), the skill use, the docs lookup, the file reads, the git attribution, the background watch, the code comments and the ADRs. It imports `RTK.md` with `@RTK.md`.
+
+Caution: the next command overwrites your own `~/.claude/CLAUDE.md`. Save a copy first.
+
+Install:
+
+```sh
+cp claude-tools/claude-md/CLAUDE.md claude-tools/claude-md/RTK.md ~/.claude/
+```

@@ -152,15 +152,18 @@ Follow these rules:
 
 ## Write an ADR for a significant decision
 
-If the repository has a `docs/adr/` folder, write a new ADR when a change makes a significant decision.
-A significant decision is hard to reverse, affects many parts, or picks between real trade-offs.
+If the repository has a `docs/adr/` folder, write a new ADR when a change makes a decision.
+A decision is a rule for the architecture or the product behavior. A future reader needs its reason.
 
 Follow these rules:
 
 - Read the ADRs of the area before you change it.
-- Give the new ADR the next free number. Copy the format of the latest ADR.
+- The type of the change does not matter. A fix pull request can also make a decision.
+- Do not write an ADR that only tells what a change does. The commit and the pull request tell that.
+- Give the new ADR the highest number on the base branch plus one. Do not fill a gap in the numbers.
+- Copy the format of the latest ADR, with its frontmatter.
 - Put the ADR in the same commit or pull request as the code change.
 - If a change contradicts an ADR, say so to the user. Do not override the ADR silently.
-- Update an ADR that a change makes false. Mark a replaced ADR as superseded, and do not delete it.
-- Do not write an ADR for a bug fix, a refactor, a copy change, or a config change.
-- If you are not sure that a decision is significant, ask the user.
+- Update an ADR that a change makes false.
+- Do not delete a replaced ADR. Set its status in the repository's format, such as `status: superseded by ADR 0034`.
+- If you are not sure that a change makes a decision, ask the user.

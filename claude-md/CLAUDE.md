@@ -152,7 +152,7 @@ Follow these rules:
 
 ## Write an ADR for a significant decision
 
-If the repository has a `docs/adr/` folder, write a new ADR when a change makes a decision.
+Write a new ADR in `docs/adr/` when a change makes a decision.
 A decision is a rule for the architecture or the product behavior. A future reader needs its reason.
 
 Follow these rules:
@@ -160,6 +160,9 @@ Follow these rules:
 - Read the ADRs of the area before you change it.
 - The type of the change does not matter. A fix pull request can also make a decision.
 - Do not write an ADR that only tells what a change does. The commit and the pull request tell that.
+- If the repository has no `docs/adr/` folder, create it. Write `docs/adr/0001-<decision>.md`.
+  Use frontmatter with `title`, `status`, `date` and the issue. Use the sections Context,
+  Decision, Consequences and Other options considered.
 - Give the new ADR the highest number on the base branch plus one. Do not fill a gap in the numbers.
 - Skip each number that an open pull request already takes.
 - Copy the format of the latest ADR, with its frontmatter.

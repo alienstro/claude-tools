@@ -161,6 +161,7 @@ Follow these rules:
 - The type of the change does not matter. A fix pull request can also make a decision.
 - Do not write an ADR that only tells what a change does. The commit and the pull request tell that.
 - Give the new ADR the highest number on the base branch plus one. Do not fill a gap in the numbers.
+- Skip each number that an open pull request already takes.
 - Copy the format of the latest ADR, with its frontmatter.
 - Put the ADR in the same commit or pull request as the code change.
 - If a change contradicts an ADR, say so to the user. Do not override the ADR silently.

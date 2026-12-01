@@ -1,11 +1,10 @@
 # Claude tools
 
-These are my custom tools for [Claude Code](https://claude.com/claude-code): skills, hooks and my global `CLAUDE.md`.
+These are my custom tools for [Claude Code](https://claude.com/claude-code): skills and my global `CLAUDE.md`.
 
 ```text
 claude-tools/
 ├── skills/     One folder for each skill, with a SKILL.md file. Install into ~/.claude/skills/.
-├── hooks/      Scripts that Claude Code runs on events. Install into ~/.claude/hooks/.
 └── claude-md/  My global CLAUDE.md and the RTK.md that it imports. Install into ~/.claude/.
 ```
 
@@ -28,8 +27,6 @@ Copy all skills:
 ```sh
 cp -R claude-tools/skills/. ~/.claude/skills/
 ```
-
-Each hook also needs an entry in `~/.claude/settings.json`. See the hook section below.
 
 ## Skills
 
@@ -65,43 +62,6 @@ Each hook also needs an entry in `~/.claude/settings.json`. See the hook section
 `do-screenshots` reads `references/<repo>.local.md` for the steps that start your app. `qa-issue-ui` and `qa-issue-api` read `references/<project>.local.md` for the site URLs, the write paths and the safe test data.
 
 Git ignores each `*.local.md` file, so your private values stay on your machine.
-
-## Hooks
-
-| Hook | Event | What it does |
-| --- | --- | --- |
-| `context-guard.mjs` | `UserPromptSubmit` | Hands off to a fresh Claude tab in Orca when the context is more than 300k tokens. |
-
-### `context-guard.mjs`: auto handoff at a context limit
-
-A long session costs more on each turn, and each `/compact` loses detail. This hook starts a fresh session instead. When the context is more than 300k tokens, the hook blocks your prompt and starts a new Claude in the same Orca worktree. The new agent gets the Orca "Focused handoff" brief, with your blocked prompt as its task.
-
-1. The hook reads the context size of the last turn from the transcript. A `/compact` resets it to 0.
-2. Below the limit, or for a prompt that starts with `/`, the prompt passes.
-3. Above the limit, the hook runs `orca agent launch --agent claude --focus` with the brief: the transcript path, the last prompt and answer, and your blocked prompt.
-4. The hook gives the new tab the title of the old tab with `orca terminal rename`, then switches Orca to it with `orca terminal switch`.
-5. The old tab shows "Handed off to a new Claude (`<handle>`)". A marker file in `~/.claude/hooks/state/` stops a second launch.
-6. Outside an Orca terminal, or when the launch fails, the hook blocks and asks you to hand off by hand.
-7. An error in the hook itself lets the prompt pass, so the hook never locks a session.
-
-Install:
-
-```sh
-mkdir -p ~/.claude/hooks
-cp claude-tools/hooks/context-guard.mjs ~/.claude/hooks/
-```
-
-Then add this entry to `hooks.UserPromptSubmit` in `~/.claude/settings.json`:
-
-```json
-{ "hooks": [{ "type": "command", "command": "node \"$HOME/.claude/hooks/context-guard.mjs\"", "timeout": 30 }] }
-```
-
-Restart Claude Code, or open `/hooks`, to load the hook.
-
-Set `CONTEXT_GUARD_LIMIT` to change the limit, for example `CONTEXT_GUARD_LIMIT=200000`. A new session starts at about 70k tokens (system prompt, tools and skills), so a 300k limit leaves about 230k for work.
-
-Close the old tab after each handoff.
 
 ## Global `CLAUDE.md`
 

@@ -148,6 +148,10 @@ In the report, name the PR target and the rule that chose it, so the user can st
    Start a new watch after the user answers a question that the agent asked. Stop watching
    when the user says so.
 
+10. **After the merge, run `/close-issue`.** When the user says "merge it" and you merge the
+   PR, run the `close-issue` skill for the PR at once. With no issue, it removes the worktree
+   and stops its agent (steps 8 and 9). A merge with no `close-issue` run leaves the worktree.
+
 ## Brief format
 
 Write the brief in ASD-STE100 Simplified Technical English. Write facts and decisions, not

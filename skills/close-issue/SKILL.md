@@ -1,6 +1,6 @@
 ---
 name: close-issue
-description: Use when a pull request fixes a GitHub issue and the user wants the two linked and the issue closed. Adds "Closes #N" to the PR body, comments "Fixed by #PR" on the issue, closes the issue after the PR merges, sets the issue's project-board Status to "For Testing" so QA picks it up, and then stops the agent session of the issue's Orca worktree (from /handoff-issue) and removes that worktree. Use it when the user says "/close-issue", "close the issue", "close #42 with #57", "link the PR to the issue", "put the PR in the issue", "the PR is merged, close the ticket", or "mark the issue as fixed", even if they do not say "link" or name the board. Needed because a PR to a branch other than the default branch (such as dev) never closes or links its issue by itself.
+description: Use when a pull request fixes a GitHub issue and the user wants the two linked and the issue closed. Adds "Closes #N" to the PR body, comments "Fixed by #PR" on the issue, closes the issue after the PR merges, sets the issue's project-board Status to "For Testing" so QA picks it up, and then stops the agent session of the issue's Orca worktree (from /handoff-issue) and removes that worktree. Each run also removes the leftover worktrees of merged PRs and closed issues. Use it when the user says "/close-issue", "merge it" for a PR that fixes an issue, "I merged it", "close the issue", "close #42 with #57", "link the PR to the issue", "put the PR in the issue", "the PR is merged, close the ticket", or "mark the issue as fixed", even if they do not say "link" or name the board. Needed because a PR to a branch other than the default branch (such as dev) never closes or links its issue by itself.
 ---
 
 # Close Issue
@@ -30,7 +30,7 @@ skill does by hand what GitHub does not do for `dev`.
   wrong issue.
 
   If the user says that the PR has no issue, or if the three searches find no issue, do not
-  ask. Do only step 1 (read the PR state) and step 8 (close the Orca worktree). Skip steps 2
+  ask. Do only step 1 (read the PR state), step 8 (close the Orca worktree) and step 9. Skip steps 2
   to 7. Then write the "No issue" report.
 - One PR can fix more than one issue. Do each step for each issue.
 
@@ -133,9 +133,26 @@ skill does by hand what GitHub does not do for `dev`.
      worktree of this session: stop and tell the user. Exit 3 prints the unsaved work: show it
      to the user, and run the script again with `--force` only after the user says yes.
 
+9. **Remove the leftover worktrees.** Do this step in each run, also when the PR is open. An
+   issue that an agent closed with a plain `gh issue close` keeps its worktree, because step 8
+   never ran. The sweep finds each Orca worktree of the
+   named repositories whose PR merged, or whose linked issue is closed with no open PR. It
+   skips the main worktree, a detached HEAD and each base branch, such as `dev` or
+   `staging`. It then runs `remove_worktree.sh` with the same checks for each one:
+
+   ```sh
+   bash ~/.claude/skills/close-issue/scripts/sweep_worktrees.sh <owner>/<name> [<owner>/<name>...]
+   ```
+
+   - Name the PR's repository. Also name each repository that the user's memory or rules name
+     for a close, such as an app repository and its API repository.
+   - Add `--dry-run` first when the user wants to see the list before the removal.
+   - Each line ends with the result of `remove_worktree.sh`. Treat exit 2 and exit 3 as in
+     step 8.
+
 **Several issues in one run.** Do steps 5, 6 and 8 for each issue in the same loop, so that a
 long run or a context compaction cannot stop the run after the close and before the removal.
-At the end, run this check. It must print no row for an issue of this run:
+Run step 9 one time after the loop. Then run this check. It must print no row for an issue of this run:
 
 ```sh
 orca worktree list --json | jq -r '.. | objects | select(.linkedIssue? != null) | "\(.linkedIssue) \(.path)"'
@@ -171,14 +188,21 @@ PR #<pr> has no issue, so no issue changed.
 | Worktree folder `<path>` | Present | **Removed** |
 ```
 
+After the table, add one row for each worktree that step 9 removed or kept, with its reason
+(`PR #N merged` or `issue #N closed`). Write "Leftover worktrees: none" when the sweep printed
+nothing.
+
 Write "no change" in a row when the link or the state was already there. Leave out the two
 worktree rows only when the script printed `no worktree` or the PR is still open.
 
 ## Rules
 
 - Do not close an issue for a PR that is not merged.
-- Do not remove a worktree for a PR that is not merged, or a worktree with unsaved work that
-  the user did not approve to lose.
+- Do not remove a worktree for a PR that is not merged, unless its issue is closed and no PR
+  of the branch is open. Never remove a worktree with unsaved work that the user did not
+  approve to lose.
+- Do not close an issue with a plain `gh issue close` after a merge. Run this skill, so that
+  steps 8 and 9 remove the worktree.
 - Do not post a second comment or add a second `Closes` line. Run the skill two times and the
   result stays the same.
 - Do not name Claude, Claude Code, or an AI tool in a comment or in the PR body.

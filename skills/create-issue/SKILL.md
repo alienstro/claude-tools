@@ -349,10 +349,27 @@ of the tester at the end: `Reported by: <name> (QA)`.
    happy path and the edge-case list. See `### Done when: happy paths and edge cases`.
 3. Show the user one block with the title, the description and each part from the table.
    Wait for a yes before you create the issue. The issue is public to the whole team.
+   End the message with a `### In simple terms` section, so the user does not need to ask
+   for it. See `### In simple terms` below.
 4. Create the issue, then set the type and the project fields. See `## Commands`.
 5. Read the issue again and check each part. Make sure that `Done when` has a happy path
    group and an edge-case group, and that each box gives an expected result. Give the user the issue link and the parts
    that you set.
+
+### In simple terms
+
+End the step 3 message with a short plain summary for a reader who does not read the full
+draft:
+
+- **The problem:** one or two sentences, with no file names and no code.
+- **The fix:** one or two sentences about what the user sees after the change.
+- **The settings:** type, area, priority with its meaning (such as "P2, a normal feature"),
+  estimate and week.
+- **Questions for you:** each open question in one sentence, with your recommended answer.
+  Write "None" when there are no open questions.
+- One last line: what "yes" does, such as "Reply yes to create it".
+
+Keep the section to about 15 lines. Do not repeat the full description in it.
 
 ### Fill an issue that already exists
 

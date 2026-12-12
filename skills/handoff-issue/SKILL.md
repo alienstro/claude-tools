@@ -175,6 +175,9 @@ In the report, name the PR target and the rule that chose it, so the user can st
 Write the brief in ASD-STE100 Simplified Technical English. Write facts and decisions, not
 a full plan. The agent reads the code itself.
 
+Do not write `PR: <url>`, `PR: none` or `Commit: <sha>` in the brief. The step 11 watch
+reads these as the final report. Write "pull request #808" or "commit 4e383d7" instead.
+
 ```text
 Implement GitHub issue #<number> in <owner>/<repo>: <issue url>. Read it first with gh issue view <number>.
 
@@ -270,6 +273,7 @@ Change other rules only when the user asks.
 | The brief holds a complete plan with code | The agent copies a plan that does not match the code | Give the goal, the files and the limits |
 | `--base-branch` set to the current branch | The work stacks on an unrelated branch | Use the PR target, or the repository base ref in Local mode |
 | No `--issue` | Orca does not link the worktree to the issue | Pass `--issue <number>` |
+| The brief holds `PR: https://...` or `Commit: <sha>` | The watch reads it as the final report and stops with a false `DONE` | Write "pull request #808" or "commit 4e383d7" |
 | The launch reply is lost and you run the command again | Two agents work on one issue | Use `--retry-launch <operationId>` |
 | You stop after the report | The user must ask "is it done?" | Run the step 11 watch until it exits |
 | You poll the terminal yourself every minute | Each check uses tokens and context | Run the watch as one background command |

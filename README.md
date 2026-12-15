@@ -53,6 +53,7 @@ cp -R claude-tools/skills/. ~/.claude/skills/
 | `handoff-summary` | Writes a handoff document so that a new session can continue the work. |
 | `handoff-issue` | Starts a new agent session on a GitHub issue in its own Orca worktree. |
 | `handoff-task` | Starts a new agent session on a task with no issue in its own Orca worktree, and watches it. |
+| `explain-video` | Explains a topic, a code path, a PR or a doc as a narrated video with captions, in simple words. Needs the HyperFrames skills and a Fish Audio key and voice in `FISH_API_KEY` and `FISH_VOICE_ID`. |
 | `security-scan` | Reviews a PR, a branch or a commit for exploitable security bugs, traces each one from source to sink, and reports a fix. |
 | `writing-maintainable-code` | Applies DRY, SOLID, and reusability, maintainability, testability and scalability. |
 

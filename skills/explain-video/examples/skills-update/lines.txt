@@ -1,0 +1,7 @@
+First, what is an explainer skill? You ask Claude a question. The skill reads your question and the code, then it makes one page: a picture with some short text, so you understand fast.
+Four skills can do this. archify has the most GitHub stars, and you already have it. ce-explain is best for learning. Remember: more stars means more people use it. It does not prove that it is safe.
+Next, the update. One command, npx skills update, compared each of your skills with the newest copy on GitHub. archify went from three point two to three point three. All your other skills are now up to date.
+Two of your own skills were skipped: create-issue and do-tests. They have a small text error at the top. Claude still uses them, so nothing is broken.
+Last, the safety check. The skills dot s h website scans each skill. Fail is serious. Warn means: take a look, but it is often fine.
+One skill failed: runpod c t l. Read its report first. If you do not use RunPod, remove it.
+The other warnings are normal. Those skills run commands or use the web, and that is their job. That's it. Your skills are up to date.

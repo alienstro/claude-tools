@@ -58,6 +58,8 @@ Write one story for each "Done when" item, and one story for each "works as befo
 - **Expected:** the exact text or state that shows the result.
 - **Proof:** the screenshot (what it shows, where the red box goes) and the text proof.
 
+Write each story's action as the user does it. The action says what the user wants, in plain words. It never names an internal tool, service, provider, endpoint or route, and it gives no hint that makes the product pass. A story that needs an inside word is a power-user story: say why, and add a plain-words story for the same case. The rule is in `~/.claude/skills/qa-e2e/references/test-cases.md`, "Write the input as the user, not as the tester".
+
 Add the edge stories. Read `~/.claude/skills/qa-e2e/references/test-cases.md` sections 1 and 2, and write one story for each area that applies to the change. A branch that passes only its "Done when" stories ships the bugs next to them.
 
 Add a control story when the change hides something: the same page on the surface that must not show it (for example, the web browser for a desktop-only row).

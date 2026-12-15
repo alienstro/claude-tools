@@ -56,6 +56,23 @@ cp -R claude-tools/skills/. ~/.claude/skills/
 | `explain-video` | Explains a topic, a code path, a PR or a doc as a narrated video with captions, in simple words. Needs the HyperFrames skills and a Fish Audio key and voice in `FISH_API_KEY` and `FISH_VOICE_ID`. |
 | `security-scan` | Reviews a PR, a branch or a commit for exploitable security bugs, traces each one from source to sink, and reports a fix. |
 | `writing-maintainable-code` | Applies DRY, SOLID, and reusability, maintainability, testability and scalability. |
+| `ship-fast` | Builds and releases a new product fast: one orchestrator session plans the work, sandboxed `claude -p` workers build the parts in parallel git worktrees, a separate agent reviews each part, then the skill makes a launch kit and a local preview release. Needs the design skills below. |
+
+### Design skills for `ship-fast`
+
+`ship-fast` uses three third-party skills for the design and the UX review. This repository does not copy them. Install each one at the pinned commit, and copy only its Claude Code skill folder:
+
+| Skill | Source | Pinned to | Use in `ship-fast` |
+| --- | --- | --- | --- |
+| `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0) | v4.13.16, commit `0e59f0d`, folder `.claude/skills/impeccable` | Directs the design, and `impeccable detect` checks the UI with fixed rules |
+| `intent` | [ghaida/intent](https://github.com/ghaida/intent) (CC0-1.0) | v1.7.6, commit `1c89261`, folder `skills/intent` | Holds the catalog of 57 UX anti-patterns that the reviewer checks |
+| `evaluate` | [ghaida/intent](https://github.com/ghaida/intent) (CC0-1.0) | v1.7.6, commit `1c89261`, folder `skills/evaluate` | Runs the UX review of the whole app before the release |
+
+Caution: `impeccable` downloads a compiled engine from its GitHub releases on the first run, and it checks the engine against a pinned SHA-256. The engine has an optional usage report. Turn it off before an unattended run:
+
+```sh
+~/.claude/skills/impeccable/scripts/impeccable telemetry off
+```
 
 ### Team values
 

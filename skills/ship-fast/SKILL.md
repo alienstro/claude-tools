@@ -128,41 +128,49 @@ When a builder exits:
 1. Read the first lines of its `.ship-fast/RESULT.md` from the task output.
 2. If `STATUS` is `BLOCKED`, read the reason. Fix the plan and start the builder again, or
    do the fix yourself if it is small.
-3. Start the reviewer in the background:
+> **Warning:** Each file in a worktree comes from a worker, including its `.git` file. Do not
+> run `git -C <worktree>` or other tools on the host in a worktree. Use the `review` and
+> `commit` roles of `spawn-worker.sh`: they check the `.git` link and turn off hooks and diff
+> drivers. The review inputs and the verdict live in `<base>/<part>.review/`, which the
+> worker cannot write.
+
+3. For a part that changes UI, prepare the review inputs in `<base>/<part>.review/`:
+   - Render each changed screen of the real app with headless Chromium into
+     `shots/<screen>.png`, and put the matching mock PNG next to it as `<screen>.mock.png`.
+   - Run the rule-based detector of impeccable on the UI source. Ignore rules that the
+     worker added do not count, so pass the folder of the UI source only:
+
+     ```bash
+     ~/.claude/skills/impeccable/scripts/impeccable detect <worktree>/<ui-folder> > <base>/<part>.review/DETECT.txt
+     ```
+
+     Run it on the host, not in a worker. It downloads its engine into `~/.impeccable`,
+     which the sandbox blocks. In a `dontAsk` run, put this command on the allowlist.
+4. Start the reviewer in the background:
 
    ```bash
    ~/.claude/skills/ship-fast/scripts/spawn-worker.sh review <run> <part> sonnet
    ```
 
-4. If the verdict is `VERDICT: FAIL`, append the FAIL lines to the plan under `## Fix`. Start
+5. If the verdict is `VERDICT: FAIL`, append the FAIL lines to the plan under `## Fix`. Start
    the builder again. Allow one fix round. After a second FAIL, ask the user.
-   For a part that changes UI, first render each changed screen of the real app with
-   headless Chromium into `<worktree>/.ship-fast/shots/<screen>.png`. Put the matching mock
-   PNG next to it as `<screen>.mock.png`. The reviewer reads both images.
-   Also run the rule-based detector of impeccable on the UI source of the worktree, and
-   save its output for the reviewer:
+6. If the verdict is `VERDICT: PASS`, run the plan's check command yourself in a sandboxed
+   worker or a container, not on the host: a check command runs the worker's code. Read the
+   file list in `<base>/<part>.review/DIFF.patch` and make sure that no build output
+   (`__pycache__`, `node_modules`, `dist`) shows.
+7. Commit through the script, then merge into `ship/<run>`:
 
    ```bash
-   ~/.claude/skills/impeccable/scripts/impeccable detect <worktree>/<ui-folder> > <worktree>/.ship-fast/DETECT.txt
-   ```
-
-   Run it on the host, not in a worker. It downloads its engine into `~/.impeccable`, which
-   the sandbox blocks. In a `dontAsk` run, put this command on the allowlist.
-5. If the verdict is `VERDICT: PASS`, run the plan's check command in the worktree yourself.
-   The reviewer has no Bash, so it cannot run the check. Run `git -C <worktree> status
-   --short` and make sure that no build output (`__pycache__`, `node_modules`, `dist`) shows.
-6. Commit in the worktree and merge into `ship/<run>`:
-
-   ```bash
-   git -C <worktree> add -A
-   git -C <worktree> commit -m "feat(<part>): <goal>"
+   ~/.claude/skills/ship-fast/scripts/spawn-worker.sh commit <run> <part> "feat(<part>): <goal>"
    git merge --no-ff ship/<run>--<part>
    ```
 
-7. On a merge conflict, use the `resolving-merge-conflicts` skill.
-8. After all parts merge, run the done list yourself on `ship/<run>`. Fix small gaps in this
+   The `commit` role refuses to commit without a `VERDICT: PASS` in the review folder.
+
+8. On a merge conflict, use the `resolving-merge-conflicts` skill.
+9. After all parts merge, run the done list yourself on `ship/<run>`. Fix small gaps in this
    session. Do not start a new worker for a fix of a few lines.
-9. Run one UX review of the whole app before Step 5: the `evaluate` skill (Intent) for a
+10. Run one UX review of the whole app before Step 5: the `evaluate` skill (Intent) for a
    heuristic review and anti-pattern check, and `impeccable` `critique` for the visual
    design. Fix each Critical or High finding. Put the rest in "Preview: known issues".
 

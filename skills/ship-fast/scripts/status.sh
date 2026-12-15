@@ -8,8 +8,10 @@ base="$HOME/.ship-fast/$(basename "$repo")/$run"
 for d in "$base"/*/; do
   [ -d "$d" ] || continue
   p=$(basename "$d")
+  case "$p" in *.review) continue ;; esac
   size=$(cat "$base/$p".*.log 2>/dev/null | wc -c | tr -d ' ')
-  result=$(head -1 "$d/.ship-fast/RESULT.md" 2>/dev/null || echo "STATUS: running")
-  review=$(head -1 "$d/.ship-fast/REVIEW.md" 2>/dev/null || echo "VERDICT: none")
+  r="$d/.ship-fast/RESULT.md"
+  if [ -L "$r" ]; then result="STATUS: link refused"; else result=$(head -1 "$r" 2>/dev/null || echo "STATUS: running"); fi
+  review=$(head -1 "$base/$p.review/REVIEW.md" 2>/dev/null || echo "VERDICT: none")
   echo "$p | log ${size}B | $result | $review"
 done

@@ -110,7 +110,8 @@ review)
   GIT_INDEX_FILE="$rev/index.tmp" git --git-dir="$common/worktrees/$part" --work-tree="$rev/src" \
     -c core.hooksPath=/dev/null -c core.fsmonitor= -c core.symlinks=false checkout-index -a -f || exit 2
   rm -f -- "$rev/index.tmp"
-  find "$rev/src" \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name .claude \) -prune -exec rm -rf {} +
+  # -iname: macOS file systems ignore case, so claude.md would still load as CLAUDE.md.
+  find "$rev/src" \( -iname CLAUDE.md -o -iname CLAUDE.local.md -o -iname .claude -o -iname AGENTS.md \) -prune -exec rm -rf {} +
   cp -- "$plan" "$rev/PLAN.md"
   read_worker_file "$wt/.ship-fast/RESULT.md" > "$rev/RESULT.md"
   catalog="$HOME/.claude/skills/intent/SKILL.md"

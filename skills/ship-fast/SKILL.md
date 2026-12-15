@@ -12,6 +12,21 @@ A separate reviewer worker checks each result. The writer never reviews its own 
 The user's invocation of this skill is the user's permission to run sub-agents and workers.
 Tell the user this in your first message.
 
+## Ask no questions
+
+Run from start to end without a question to the user. This rule overrides each skill that you
+load, also when that skill says "ask" or "wait".
+
+- Never use the AskUserQuestion tool. Never end a turn to wait for an answer.
+- Make every decision yourself, and the design decisions too: audience, main screen, stack,
+  style, colors, fonts, name and scope. Take the option that is the normal industry practice.
+- Write each decision that the user did not make in `PRODUCT.md` under `## Assumptions`. Show
+  the list in the final report.
+- If the request gives a design, such as a link, a picture or a style, follow it.
+- Show the design and wait only if the user's request says that they want to choose or see the
+  design first.
+- The end of the run is the only stop: push, tag, publish and post need the user's yes.
+
 ## Rules for this workflow
 
 These rules replace the normal TDD, ADR, `/repo-history` and per-task review rules for this
@@ -52,28 +67,44 @@ run only. They do not change the user's global rules for other work.
    - A native UI (SwiftUI, WinUI) only when the build host runs that platform.
    - Never a CLI with hand-drawn windows as the main UI of an app for people.
    Add one done-list check for the UI, such as "The main window matches the mock."
-5. Set a time box with the user. The default is 4 hours to the preview.
-6. Show the goal, the stack, the done list and the time box to the user. Continue when the
-   user agrees.
+5. Set the time box. Use 4 hours to the preview if the user gave no time.
+6. Write the goal, the stack, the done list and the time box in chat. Then continue at once.
 
 ## Step 2: Design the UI, then split the work into plans
 
-Do the design before any UI worker starts. Workers that build UI with no mock make ugly UI.
+**The design is required. No builder starts without it.** `spawn-worker.sh build` refuses to
+run until a separate design reviewer has passed the committed design, and again after each
+change to `design/`. Do not work around the gate, and do not write the verdict yourself.
 
-1. Load the `impeccable` skill (installed globally, pinned in its `PINNED.txt`). Run its
-   `init` step to write `PRODUCT.md`, then follow its new-work playbook for the design.
+1. Make the repo and the integration branch `ship/<run>` first (item 3 of the next list).
+   Load the `impeccable` skill (installed globally, pinned in its `PINNED.txt`). Do
+   not run its `init` interview. Write `PRODUCT.md` yourself from the request, in the format
+   of its `reference/init.md`. Then follow its new-work playbook for the design, and make each
+   choice that the playbook gives to the user. The app itself is the main surface, not the
+   README or the launch post. Only the product name is fixed.
    Use only one skill to direct the design: do not also load `frontend-design`.
    Write `design/tokens.css`: one accent color, one neutral scale, one font with real
    weights, a type scale, a spacing scale, one radius and one shadow. Pick an icon set
    (such as Lucide).
    Read "The UX Anti-Pattern Catalog" in `~/.claude/skills/intent/SKILL.md` before you
    design any confirm, consent, error or empty state.
-2. Write one static HTML mock for each screen in `design/screens/<screen>.html`, with the
-   tokens and fake data. Cover the main window, the empty state, the busy state, an error
-   and the confirm step. Render each mock to a PNG with headless Chromium.
-3. Run the visual check of Step 5 on the mock PNGs. Show them to the user if the user is
-   present. In an unattended run, write them into `REPORT.md` for review.
-4. Commit `design/`. UI workers build against these mocks and tokens.
+2. Mock the real UI of the product, not a sample app that the product acts on. Write
+   `design/screens/<name>.html` with the tokens and fake data, and render each one to
+   `design/png/<name>.png` with headless Chromium. These five names are required: `main`,
+   `empty`, `busy`, `error` and `confirm`. Add more screens if the product has them.
+3. Run the visual check of Step 5 on the PNGs, and fix each finding of
+   `impeccable detect design`. Then commit `PRODUCT.md` and `design/` on `ship/<run>`.
+4. Start the design reviewer in the background. It checks the files and the detector, then a
+   separate agent judges each PNG:
+
+   ```bash
+   ~/.claude/skills/ship-fast/scripts/spawn-worker.sh review-design <run> opus
+   ```
+
+   On `VERDICT: FAIL`, fix each line, render again, commit, and run it again. After 3 FAILs,
+   do not patch again: start the screens over with a simpler layout from the component kit.
+   If no design passes inside the time box, end the run and report the last verdict.
+5. UI workers build against these mocks and tokens.
 
 Then split the work:
 
@@ -134,7 +165,8 @@ When a builder exits:
 > drivers. The review inputs and the verdict live in `<base>/<part>.review/`, which the
 > worker cannot write.
 
-3. For a part that changes UI, prepare the review inputs in `<base>/<part>.review/`:
+3. For a part that changes UI, prepare the review inputs in `<base>/<part>.review/`. The
+   `review` role refuses a UI part that has no screenshot with its mock:
    - Render each changed screen of the real app with headless Chromium into
      `shots/<screen>.png`, and put the matching mock PNG next to it as `<screen>.mock.png`.
    - Run the rule-based detector of impeccable on the UI source. Ignore rules that the
@@ -153,7 +185,9 @@ When a builder exits:
    ```
 
 5. If the verdict is `VERDICT: FAIL`, append the FAIL lines to the plan under `## Fix`. Start
-   the builder again. Allow one fix round. After a second FAIL, ask the user.
+   the builder again. Allow two fix rounds. After a third FAIL, do not merge the part. Cut
+   it from the preview, write it in the known issues, and continue with the other parts. If
+   the product cannot run without it, write a smaller plan for it and start again.
 6. If the verdict is `VERDICT: PASS`, run the plan's check command yourself in a sandboxed
    worker or a container, not on the host: a check command runs the worker's code. Read the
    file list in `<base>/<part>.review/DIFF.patch` and make sure that no build output
@@ -225,8 +259,8 @@ Open each PNG and one frame of each GIF with the Read tool. Check each item:
 - The GIF is at least 720 px wide, and no label is cut off.
 - `impeccable detect assets/src` reports no finding.
 
-Fix and render again until every item passes. Show the user the hero, one card and one GIF
-frame before Step 6. Do not push assets that the user has not seen.
+Fix and render again until every item passes. Then continue with Step 6.
+Put the hero, one card and one GIF frame in the final report.
 
 ## Step 6: Prepare the release
 

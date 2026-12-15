@@ -74,6 +74,21 @@ rows that fit how that person uses the product.
 
 Give each row of the matrix its persona: `new`, `power` or `-`.
 
+### Write the input as the user, not as the tester
+
+A step that names the inside of the product proves only that the product obeys a hint.
+A real user does not know the inside, so the test must not use it.
+
+- Write each chat message, search, form value and voice line in the words of a person who
+  wants a result: "show me the last three posts of NASA", not "use the posts tool".
+- Never name an internal tool, function, model, provider, partner service, endpoint, flag,
+  database table or setting in the input. Never name the route that the product must take.
+- Do not add a hint that makes the product pass ("use X", "do not do Y", "only Z").
+- A row that cannot reach its state without an inside word is a `power` row. Say in its
+  Step cell which inside word it used and why. Add a plain-words row for the same case too.
+- The expected result also names only what the user sees: the reply, the screen, the record.
+  Read the inside state (logs, tables, traces) only as proof beside it.
+
 ## 4. Write the matrix before you test
 
 Put the matrix in the plan of the issue. Use one row for each case:

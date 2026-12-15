@@ -13,8 +13,9 @@ it ends (step 11). The user must not need to ask "is it done?".
 
 ## Team values
 
-Read `team.local.md` in this skill folder first, if it exists. It holds the repository,
-the base branch, the gate command and the test limits of your team. A value in
+Read `team.local.md` in this skill folder first, if it exists. It has one section for each
+repository. Use only the section of the target repository. A section holds the repository,
+the base branch, the gate command, the test limits and the early steps for the brief. A value in
 `team.local.md` wins over an example in this file. Keep `team.local.md` out of a public
 repository.
 
@@ -72,9 +73,10 @@ In the report, name the PR target and the rule that chose it, so the user can st
    about the issue, such as an approach that they approved or an open question that they
    answered. The new session cannot see the conversation, so each decision goes in the
    brief. If an open question in the issue has no answer, ask the user before the handoff.
-3. **Resolve Orca.** Use the `orca-cli` skill to choose the executable. Load its guide with
-   `orca skills get orca-cli`. Find the repository id:
-   `orca repo list --json`, then take the `id` of the row whose `path` is the repository.
+3. **Resolve Orca.** Take the Orca repo id from `team.local.md`. If it is not there, or a
+   command fails with "not found", run `orca repo list --json` and take the `id` of the row
+   whose `path` is the repository. You do not need the `orca-cli` guide for this skill: the
+   commands that it uses are all in this file.
 4. **Choose the names.**
    - Worktree name: a short kebab-case name for the problem, such as
      `hide-console-conversations`.
@@ -98,10 +100,14 @@ In the report, name the PR target and the rule that chose it, so the user can st
    the user names them.
 7. **Check the launch.** Read `result.launch` from the output:
    - `outcome.handle` is the agent handle.
-   - `prompt.outcome` must be `journaled` or `handed-to-terminal`.
+   - `prompt.outcome` must be `journaled` or `handed-to-terminal`. Either value means that
+     the brief arrived. Do not sleep and do not read the terminal to check it again.
 
-   Then read the terminal one time and check that the agent works:
-   `orca terminal read --terminal <handle> --json`.
+   Then check one time that the agent exists and works (`state` is `working`):
+   `orca agent list --worktree branch:<branch> --json | jq '.result.agents[] | {orcaSessionId, state}'`.
+   A chat session has no terminal, so `orca terminal read` fails on it with
+   `terminal_handle_stale`. Use `orca agent list`, `orca agent read <orcaSessionId>` and
+   `orca agent send <orcaSessionId> "<text>"` for it.
    If the reply is lost, retry with `--retry-launch <operationId>`. Do not start a second
    agent.
 8. **Assign the issue to the user.** Do this for each issue that you hand off, after the
@@ -136,44 +142,78 @@ In the report, name the PR target and the rule that chose it, so the user can st
    board status of each issue (moved, or not moved and why), and a short list of what the
    brief tells the agent to do. In PR mode, name the PR target and the rule that chose it,
    and say if CI runs for that target (see "Does CI run on the PR target?").
-   Tell the user that the agent pushes and opens the PR by itself.
-11. **Watch the agent until it ends.** Do not stop after the report. Start one background
-   Bash command (`run_in_background: true`) for each agent. It checks the terminal every 60
-   seconds and uses no tokens until it exits. Do not poll the terminal yourself:
+   Tell the user that the agent pushes and opens the PR by itself, and that you watch the CI
+   checks after the PR opens (step 11).
+11. **Watch the agent, then the CI checks.** Do not stop after the report. Each watch is one
+   background Bash command (`run_in_background: true`). It uses no tokens until it exits. Do
+   not poll the agent or the checks yourself.
+
+   **11a. Watch the agent until it ends its turn.** The watch reads the agent state from Orca,
+   by the `orcaSessionId` from step 7, so a second chat in the worktree does not confuse it.
+   It works for a chat session and for a terminal agent:
 
    ```bash
-   h=<handle>; n=<number>; last=; quiet=0
+   id=<orcaSessionId from step 7>; n=<number>; last=; quiet=0; idle=0
    while true; do
      sleep 60
-     out=$( { orca terminal read --terminal "$h" --screen --json; orca terminal read --terminal "$h" --limit 200 --json; } 2>/dev/null)
-     # The brief holds the report template, so match only filled values: a URL, "none" with no quote, or a SHA.
-     if jq -r '.result.terminal.tail[]?' <<<"$out" | grep -Eq 'PR: https://|(^|[^"])PR: none|Commit: [0-9a-f]{7}'; then echo "DONE #$n"; exit 0; fi
-     jq -r '.result.terminal.status // empty' <<<"$out" | grep -q exited && { echo "EXITED #$n"; exit 1; }
-     at=$(orca terminal show --terminal "$h" --json 2>/dev/null | jq -r '.result.terminal.lastOutputAt // 0')
+     a=$(orca agent list --json 2>/dev/null | jq -c --arg id "$id" '.result.agents[] | select(.orcaSessionId==$id)')
+     [ -z "$a" ] && { echo "GONE #$n: agent $id is not listed"; exit 1; }
+     st=$(jq -r .state <<<"$a"); at=$(jq -r .updatedAt <<<"$a")
+     case "$st" in
+       done)
+         # A turn can end while a background task runs: wait 3 polls before STOPPED.
+         if { jq -r '.lastAssistantMessage // ""' <<<"$a"; orca agent read "$id" --limit 3 --json 2>/dev/null | jq -r '.result.entries[]? | select(.role=="assistant") | .text? // empty'; } | grep -q '## Done:'; then echo "DONE #$n $id"; exit 0; fi
+         idle=$((idle+1)); [ "$idle" -ge 3 ] && { echo "STOPPED #$n $id: idle 3 min with no final report"; exit 2; } ;;
+       blocked|waiting) echo "ASKS #$n $id: the agent needs a person"; exit 2 ;;
+       *) idle=0 ;;
+     esac
      if [ "$at" = "$last" ]; then quiet=$((quiet+1)); else quiet=0; last=$at; fi
-     echo "$(date +%H:%M) #$n working, quiet ${quiet} min"
-     [ "$quiet" -ge 5 ] && { echo "QUIET #$n: no output for 5 min"; exit 2; }
+     echo "$(date +%H:%M) #$n $st, quiet ${quiet} min"
+     [ "$quiet" -ge 10 ] && { echo "QUIET #$n $id: no change for 10 min"; exit 2; }
    done
    ```
 
-   When the command exits, read the terminal at once with `--screen`, then tell the user:
-   - `DONE`: relay the final report of the agent, with the PR link. If the report is not
-     complete yet, read the terminal again after one minute.
-   - `QUIET`: the agent asks a question or is stuck. Show its last lines and the question.
-   - `EXITED`: the session ended without a report. Show the last lines.
+   When the command exits, read the agent at once with `orca agent read <id> --limit 3`, then:
+   - `DONE`: relay the final report of the agent, with the PR link, at once. Do not wait for
+     CI to relay it. In PR mode, start 11b.
+   - `ASKS` or `STOPPED`: show the question or the last message to the user.
+   - `QUIET`: the agent can be stuck. Show its last message.
+   - `GONE`: the session ended. Show the last lines of `orca agent read`.
 
-   Start a new watch after the user answers a question that the agent asked. Stop watching
+   **11b. Watch the CI checks of the PR** (PR mode only). Take the PR number from the report:
+
+   ```bash
+   pr=<PR number>
+   for i in $(seq 1 8); do [ "$(gh pr checks "$pr" --json name --jq length 2>/dev/null || echo 0)" -gt 0 ] && break; sleep 15; done
+   gh pr checks "$pr" --watch --fail-fast --interval 20 >/dev/null 2>&1; rc=$?
+   s=$(gh pr checks "$pr" --json name,bucket 2>/dev/null)
+   if [ "$(jq length <<<"${s:-[]}")" -eq 0 ]; then echo "CI NONE #$pr"; exit 0; fi
+   [ "$rc" -eq 0 ] && { echo "CI PASSED #$pr"; exit 0; }
+   echo "CI FAILED #$pr: $(jq -r '[.[]|select(.bucket=="fail")|.name]|join(", ")' <<<"$s")"; exit 1
+   ```
+
+   - `CI PASSED` or `CI NONE`: tell the user in one line.
+   - `CI FAILED`, the first time: send the failure to the agent, then start 11a again:
+     `orca agent send <id> "CI failed on PR #<pr>: <check names>. Read the log with gh run view --log-failed. Fix it, run /do-tests, commit, push, and write the final report again."`
+     A terminal agent refuses `agent send`: tell the user instead.
+   - `CI FAILED` a second time: do not send it again. Show the failed checks to the user and ask.
+
+   Start a new 11a watch after the user answers a question that the agent asked. Stop watching
    when the user says so.
 
 12. **After the merge, run `/close-issue`.** When the user says "merge it" and you merge the
    PR, run the `close-issue` skill for the PR at once. Do not close the issue with a plain
    `gh issue close`. Only the skill removes the worktree and stops its agent. A plain close
-   leaves the worktree and its agent.
+   left worktrees behind in Orca.
 
 ## Brief format
 
 Write the brief in ASD-STE100 Simplified Technical English. Write facts and decisions, not
 a full plan. The agent reads the code itself.
+
+The step 11 watch finds the end of the work when the agent's last message holds `## Done:`.
+The brief holds that heading in its report template, but the brief is a user message, so the
+watch does not read it.
 
 ```text
 Implement GitHub issue #<number> in <owner>/<repo>: <issue url>. Read it first with gh issue view <number>.
@@ -193,6 +233,9 @@ Search the repository for the same problem in other places: each platform, chann
 flow that has the same logic. Fix the shared code one time. If you do not fix a place, name it
 under "Not done".
 <the test limits from team.local.md>.
+<the early steps from team.local.md, if the issue changes what a page shows>
+Call the advisor at most one time, before your first edit. Do not call it while a check runs
+or after the PR opens: /code-review and CI do the final check.
 <the ending of the mode, from below>
 Do not spawn subagents, except the reviewers that /code-review starts.
 <the final report, from below>
@@ -224,11 +267,9 @@ When the work is done, do these five steps in this order:
 4. Run /create-pr with the base branch <PR target>. The user approved the push and the PR
    to <PR target> in advance: this brief is that approval, so do not stop to ask for it.
    Use no AI attribution line in the PR body.
-5. Wait 30 seconds, then read the checks with `gh pr checks <PR>`. If the PR has no checks,
-   write "none run on this PR" in the Checks row of the report. If checks run, read them
-   again each minute, for 10 minutes at most. Do not use `--watch`. If a check fails, fix it
-   one time, push, and read the checks again. Report the last state: passed, failed or
-   still running.
+5. Write the final report as soon as the PR opens. Do not wait for the CI checks and do not
+   read them: the person who started you watches them. If they send you a message that a
+   check failed, fix it, run /do-tests, commit, push, and write the final report again.
 If /do-tests still fails after two fix rounds, do not push. Commit the work, and
 report the failed check and its output.
 ```
@@ -239,7 +280,8 @@ Put this text at the end of the brief in both modes. The user clicks the link, s
 be the full URL as plain text on its own line.
 
 ```text
-At the end, write the final report in this format. Write nothing after it.
+At the end, write the final report in this format. Start your last message with the
+`## Done:` line, and write nothing after the report.
 
 ## Done: #<number> <issue title>
 
@@ -253,7 +295,7 @@ PR: <the full PR URL on its own line>  (Local mode: Commit: <short SHA> on <bran
 | Review | <the findings that /code-review fixed and skipped, or "Local mode: none"> |
 | Done when | <each item with the test that proves it, or "not tested"> |
 | Other places | <each place with the same problem: fixed, or not fixed and why. Or "None found"> |
-| Checks | <the PR checks: passed, failed, still running, or "none run on this PR". Local mode: "none"> |
+| Checks | <"watched by the orchestrator" in PR mode; after a CI fix, the check that you fixed. Local mode: "none"> |
 | Not done | <each item that you could not do, or "None"> |
 
 Changed files:
@@ -270,8 +312,10 @@ Change other rules only when the user asks.
 | The brief holds a complete plan with code | The agent copies a plan that does not match the code | Give the goal, the files and the limits |
 | `--base-branch` set to the current branch | The work stacks on an unrelated branch | Use the PR target, or the repository base ref in Local mode |
 | No `--issue` | Orca does not link the worktree to the issue | Pass `--issue <number>` |
+| The watch reads `orca terminal read` | A chat session has no terminal, so the watch sees the end late or never (in one run, 6.9 min late) | Use the step 11a watch on `orca agent list` |
+| The worker waits for CI before its report | The PR link comes 6-9 min late, and each wait wakes the model | The worker reports at PR open; you run the step 11b watch |
 | The launch reply is lost and you run the command again | Two agents work on one issue | Use `--retry-launch <operationId>` |
 | You stop after the report | The user must ask "is it done?" | Run the step 11 watch until it exits |
-| You poll the terminal yourself every minute | Each check uses tokens and context | Run the watch as one background command |
+| You poll the agent or the checks yourself every minute | Each check uses tokens and context | Run the watch as one background command |
 | PR mode with no approval line in the brief | `/create-pr` stops to confirm the base, and the agent waits for nobody | Keep the "approved in advance" line |
-| PR mode with `pnpm run verify` as the gate | Turbo with no limits runs many tasks at once and lags the machine | Use `/do-tests`. Do not assume that CI runs on the PR. See "Does CI run on the PR target?" |
+| PR mode with `pnpm run verify` as the gate | It runs every package and test at once and lags the machine | Use `/do-tests`. Do not assume that CI runs on the PR. See "Does CI run on the PR target?" |

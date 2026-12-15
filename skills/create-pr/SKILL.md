@@ -191,6 +191,9 @@ Never commit a screenshot to the branch. It adds a binary to the repository hist
 The ELI5 section is the first thing in the body. It tells a reader with no context what the
 PR does and why, before any table.
 
+Write it the way the `eli5:eli5` skill explains a topic: for someone who knows nothing about it,
+in few words. Text only: no picture, no diagram, no image, no link.
+
 - Write two or three short sentences, as one paragraph. No bullets, no table, no heading under it.
 - Use everyday words. Say what a person saw before, what was wrong, and what they get now.
 - Do not name code, files, settings, endpoints, or product jargon. Name the product and the

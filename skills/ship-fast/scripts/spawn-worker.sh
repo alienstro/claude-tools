@@ -69,8 +69,9 @@ build)
   [ -d "$wt" ] || git -C "$repo" worktree add -q -b "ship/$run--$part" "$wt" "ship/$run" || exit 2
   safe_git rev-parse --verify -q HEAD >/dev/null || exit 2
   # A worker could add hooks or settings for the next run: reset .claude/ to the base commit.
-  rm -rf -- "$wt/.claude/settings.local.json"
-  safe_git checkout -q HEAD -- .claude 2>/dev/null || rm -rf -- "$wt/.claude"
+  [ -L "$wt/.claude" ] && rm -f -- "$wt/.claude"
+  rm -rf -- "$wt/.claude"
+  safe_git checkout -q HEAD -- .claude 2>/dev/null || true
   # Recreate the folder, so no link from an earlier run survives. A rebuild needs a new review.
   rm -rf -- "$wt/.ship-fast" "$rev"
   mkdir -p "$wt/.ship-fast"
@@ -93,27 +94,41 @@ review)
   [ -d "$wt" ] || { echo "ERROR: no worktree $wt" >&2; exit 2; }
   # Keep shots and DETECT.txt that the orchestrator put in the review folder.
   mkdir -p "$rev/shots"
-  rm -f -- "$rev/REVIEW.md" "$rev/DIFF.patch" "$rev/ANTI-PATTERNS.md" "$rev/PLAN.md" "$rev/RESULT.md"
-  # .ship-fast/ is in info/exclude, so a plain add skips it. The worker never commits, so
-  # HEAD is its start point; the tip of ship/<run> moves when other parts merge.
-  safe_git add -A -N || exit 2
-  safe_git diff --no-ext-diff --no-textconv HEAD > "$rev/DIFF.patch" || exit 2
+  rm -rf -- "$rev/REVIEW.md" "$rev/DIFF.patch" "$rev/ANTI-PATTERNS.md" "$rev/PLAN.md" "$rev/RESULT.md" "$rev/TREE" "$rev/src"
+  # Freeze the worktree into one tree object. The diff, the reviewer's copy and the commit all
+  # use this tree, so a change after this point cannot reach the commit. .ship-fast/ is in
+  # info/exclude, so the add skips it. The worker never commits, so HEAD is its start point.
+  safe_git add -A || exit 2
+  tree=$(safe_git write-tree) || exit 2
+  echo "$tree" > "$rev/TREE"
+  # --text: an in-tree .gitattributes cannot mark a file binary to hide its content.
+  safe_git diff --text --no-ext-diff --no-textconv HEAD "$tree" > "$rev/DIFF.patch" || exit 2
+  # A clean copy of the reviewed tree for the reviewer: links become plain files, and no
+  # CLAUDE.md or .claude/ can instruct or configure the reviewer.
+  mkdir -p "$rev/src"
+  GIT_INDEX_FILE="$rev/index.tmp" safe_git read-tree "$tree" || exit 2
+  GIT_INDEX_FILE="$rev/index.tmp" git --git-dir="$common/worktrees/$part" --work-tree="$rev/src" \
+    -c core.hooksPath=/dev/null -c core.fsmonitor= -c core.symlinks=false checkout-index -a -f || exit 2
+  rm -f -- "$rev/index.tmp"
+  find "$rev/src" \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name .claude \) -prune -exec rm -rf {} +
   cp -- "$plan" "$rev/PLAN.md"
   read_worker_file "$wt/.ship-fast/RESULT.md" > "$rev/RESULT.md"
   catalog="$HOME/.claude/skills/intent/SKILL.md"
   [ -f "$catalog" ] && awk '/^## The UX Anti-Pattern Catalog/{on=1} on&&/^## /&&!/Anti-Pattern Catalog/{exit} on' \
     "$catalog" > "$rev/ANTI-PATTERNS.md"
-  # --restricted removes Bash, ignores the settings files and confines the file tools.
+  # The reviewer runs in the review folder, never in the worker's worktree. --restricted removes
+  # Bash, ignores the settings files and confines the file tools; hooks are off as well.
   # stream-json makes the log grow, so the stuck alert of the monitor stays true.
-  cd "$wt" || exit 2
+  printf '{"disableAllHooks": true}\n' > "$base/$part.review-settings.json"
+  cd "$rev" || exit 2
   claude -p --model "$model" \
     --output-format stream-json --verbose \
     --restricted \
     --strict-mcp-config \
+    --settings "$base/$part.review-settings.json" \
     --tools Read,Grep,Glob \
-    --add-dir "$rev" \
     --append-system-prompt "$(cat "$skill_dir/reviewer-protocol.md")" \
-    "The review folder is $rev. Review $rev/DIFF.patch against $rev/PLAN.md. Read $rev/RESULT.md for the worker's claims. Read the changed files in the current folder when the diff is not enough." \
+    "The review folder is the current folder. Review DIFF.patch against PLAN.md. Read RESULT.md for the worker's claims. The reviewed files are in src/; read them when the diff is not enough." \
     < /dev/null > "$log" 2>&1
   code=$?
   jq -r 'select(.type=="result") | .result // empty' "$log" > "$rev/REVIEW.md" 2>/dev/null
@@ -123,10 +138,14 @@ commit)
   msg=${arg4:?commit message}
   [ -d "$wt" ] || { echo "ERROR: no worktree $wt" >&2; exit 2; }
   head -1 "$rev/REVIEW.md" 2>/dev/null | grep -qx 'VERDICT: PASS' || { echo "ERROR: no PASS verdict in $rev/REVIEW.md" >&2; exit 2; }
-  safe_git add -A || exit 2
-  safe_git commit -q --no-verify -m "$msg" || exit 2
+  tree=$(cat "$rev/TREE" 2>/dev/null) || { echo "ERROR: no reviewed tree in $rev/TREE" >&2; exit 2; }
+  [ "$(safe_git cat-file -t "$tree" 2>/dev/null)" = tree ] || { echo "ERROR: $tree is not a tree" >&2; exit 2; }
+  # Commit the reviewed tree itself, not the worktree as it is now.
+  parent=$(safe_git rev-parse --verify HEAD) || exit 2
+  c=$(safe_git commit-tree "$tree" -p "$parent" -m "$msg") || exit 2
+  safe_git update-ref "refs/heads/ship/$run--$part" "$c" "$parent" || exit 2
   code=0
-  out=$(safe_git log --oneline -1)
+  out=$(safe_git log --oneline -1 "$c")
   ;;
 *)
   echo "ERROR: role must be build, review or commit" >&2; exit 2 ;;

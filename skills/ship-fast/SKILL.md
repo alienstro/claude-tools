@@ -17,7 +17,11 @@ Tell the user this in your first message.
 Run from start to end without a question to the user. This rule overrides each skill that you
 load, also when that skill says "ask" or "wait".
 
-- Never use the AskUserQuestion tool. Never end a turn to wait for an answer.
+- Never ask in any form: no AskUserQuestion, no Orca "Needs you" item or task, no list of
+  options, and no "Should I ...?" or "Do you want ...?" at the end of a message. Never end a
+  turn to wait for an answer.
+- Never ask whether to do a required step. Do it. A required step is never optional, also
+  when the time box is short or when it costs more model calls.
 - Make every decision yourself, and the design decisions too: audience, main screen, stack,
   style, colors, fonts, name and scope. Take the option that is the normal industry practice.
 - Write each decision that the user did not make in `PRODUCT.md` under `## Assumptions`. Show
@@ -26,6 +30,22 @@ load, also when that skill says "ask" or "wait".
 - Show the design and wait only if the user's request says that they want to choose or see the
   design first.
 - The end of the run is the only stop: push, tag, publish and post need the user's yes.
+- A later request in the same project, such as "make the design better" or "put it on main",
+  is part of the run. Run each required step again from the first step that the change
+  touches, then `release-check.sh` again.
+
+## Required steps
+
+Never skip one of these. `scripts/release-check.sh` refuses the release while one is missing:
+
+1. `PRODUCT.md`, and the design in `design/` with a reviewer PASS (Step 2).
+2. A review PASS for each part before its merge (Step 4).
+3. `reviews/evaluate.md` (Intent `evaluate`) and `reviews/critique.md` (impeccable
+   `critique`) on the whole app, with each Critical and High finding fixed (Step 4).
+4. `DESIGN.md` from impeccable `document` (Step 4).
+5. Each launch asset, the hook GIF and the launch video, made from the current design (Step 5).
+6. `reviews/visual-check.md` with a pass of each item of the visual check (Step 5).
+7. The release files and the CI (Step 6).
 
 ## Rules for this workflow
 
@@ -204,9 +224,17 @@ When a builder exits:
 8. On a merge conflict, use the `resolving-merge-conflicts` skill.
 9. After all parts merge, run the done list yourself on `ship/<run>`. Fix small gaps in this
    session. Do not start a new worker for a fix of a few lines.
-10. Run one UX review of the whole app before Step 5: the `evaluate` skill (Intent) for a
-   heuristic review and anti-pattern check, and `impeccable` `critique` for the visual
-   design. Fix each Critical or High finding. Put the rest in "Preview: known issues".
+10. Run the UX reviews of the whole app before Step 5. Both are required:
+    - The `evaluate` skill (Intent): a heuristic review and anti-pattern check. Write its
+      findings to `reviews/evaluate.md`.
+    - The `critique` command of `impeccable`: the visual design. Write its findings to
+      `reviews/critique.md`.
+
+    Fix each Critical and High finding, then run the review again. Make the first line of
+    each file exactly `OPEN CRITICAL/HIGH: 0` only when the last run found none. Put the
+    Medium and Low findings in "Preview: known issues".
+11. Run the `document` command of `impeccable` to write `DESIGN.md` from the final code.
+    Commit `reviews/` and `DESIGN.md` on `ship/<run>`.
 
 ## The release format
 
@@ -259,7 +287,9 @@ Open each PNG and one frame of each GIF with the Read tool. Check each item:
 - The GIF is at least 720 px wide, and no label is cut off.
 - `impeccable detect assets/src` reports no finding.
 
-Fix and render again until every item passes. Then continue with Step 6.
+Fix and render again until every item passes. Write `reviews/visual-check.md` with the first
+line `VISUAL CHECK: PASS` and one line for each image that you checked. Then continue with
+Step 6. After each change to `design/`, make the assets and the launch video again from it.
 Put the hero, one card and one GIF frame in the final report.
 
 ## Step 6: Prepare the release
@@ -268,17 +298,25 @@ Put the hero, one card and one GIF frame in the final report.
    a "Preview: known issues" list in the "Roadmap" section.
 2. Check that the `Makefile` (section 3), the safety files (section 5) and the CI
    (section 6) exist and work. Run `make help`, `make demo` and `make test` yourself.
-3. Make a release branch from `ship/<run>`. Squash only on that new branch or in a new
+3. Run the release gate. On `RELEASE CHECK: FAIL`, do each missing step, then run it again:
+
+   ```bash
+   ~/.claude/skills/ship-fast/scripts/release-check.sh <run> <product>
+   ```
+
+4. Make a release branch from `ship/<run>`. Squash only on that new branch or in a new
    public repo, never on an existing shared branch:
 
    ```bash
    git switch -c release/v0.1.0 ship/<run> && git reset --soft <base> && git commit -m "<product> v0.1.0 (preview)"
    ```
 
-4. Draft the launch post in chat with the structure of section 8 of
+5. Draft the launch post in chat with the structure of section 8 of
    `references/freefall-release-kit.md`. Use the real build time from the commit log.
-5. Stop. Show the user the release branch, the assets and the post draft. Push, tag, make
-   the repo public or post only after the user says yes.
+6. Stop. Show the user the release branch, the `RELEASE CHECK: PASS` line, the assets and the
+   post draft. Push, tag, make the repo public or post only after the user says yes. Never
+   push a branch that does not pass `release-check.sh`, also when the user asks for a push.
+   Do the missing steps first, then push. Skip them only if the user says "push anyway".
 
 ## Step 7: Clean up
 
@@ -293,5 +331,5 @@ Keep `plans/<run>/` in the repo. It records what the workers built.
 
 ## Report
 
-End with one table: each part, its result, its review verdict and its commit. Then list the
+End with the output of `release-check.sh`. Then one table: each part, its result, its review verdict and its commit. Then list the
 done-list checks with pass or fail, and the open items for the "known issues" section.

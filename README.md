@@ -34,7 +34,7 @@ cp -R claude-tools/skills/. ~/.claude/skills/
 | --- | --- |
 | `branch-out` | Starts a `feat/<name>` branch from the base branch and keeps the uncommitted changes. |
 | `create-commit` | Stages the changes and writes a plain-language conventional commit. |
-| `create-pr` | Opens a pull request with a short summary, a behaviour table and a size table. |
+| `create-pr` | Opens a pull request with an ELI5 paragraph, a short summary, a behaviour table and a size table. |
 | `edit-pr` | Rewrites the title and the description of a pull request in the same format. |
 | `create-issue` | Opens a GitHub issue in a team format and sets the type, the labels and the project fields. |
 | `close-issue` | Links a PR to its issue, closes the issue after the merge, and sets the board status to "For Testing" when the fix is on the deploy branch. |

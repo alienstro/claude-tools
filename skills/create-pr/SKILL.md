@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: Use when the user wants to open a pull request whose summary is a handful of one-sentence bullets aimed at a reviewer, with an old/new behaviour table, a required Before/After screenshot table, and a lines-changed table. Triggers on "/create-pr", "open a PR", "create a pull request".
+description: Use when the user wants to open a pull request that starts with an ELI5 paragraph and whose summary is a handful of one-sentence bullets aimed at a reviewer, with an old/new behaviour table, a required Before/After screenshot table, and a lines-changed table. Triggers on "/create-pr", "open a PR", "create a pull request".
 user-invocable: true
 allowed-tools: Bash, Read
 ---
@@ -8,6 +8,7 @@ allowed-tools: Bash, Read
 # Create PR
 
 Open a pull request whose title uses a conventional-commit prefix and whose body is a short
+ELI5 section (two or three plain sentences that a child can follow), then a
 summary — a lead line, an old/new behaviour table, at most five one-sentence bullets — then a Before and After screenshot table, then a table of lines added per area.
 Every PR carries the screenshot table. A PR without it does not open.
 Nothing else. Write it in simple, everyday words for a reader who does not know the code. Say what changes for a user, an owner, or an operator, and why. Do not name files, folders, functions, classes, variables, endpoints, env vars, or other code names. The diff carries those.
@@ -55,10 +56,14 @@ Nothing else. Write it in simple, everyday words for a reader who does not know 
 
 ## Body
 
-The body is exactly one section (the `##` heading is literal — include it). It always has the
+The body is exactly two sections, in this order: `## ELI5`, then `## Summary` (the `##` headings are
+literal — include them). It always has the
 screenshot table and the size table. It has the behaviour table when a behaviour changes:
 
 ```
+## ELI5
+Two or three short sentences that explain the change like the reader is five years old.
+
 ## Summary
 One line naming what this PR is fundamentally about — the change it exists to make.
 
@@ -181,6 +186,17 @@ cd <scratchpad>/shots && gh pr <create|edit> ... --repo <owner>/<repo> --body-fi
 
 Never commit a screenshot to the branch. It adds a binary to the repository history for good.
 
+## ELI5
+
+The ELI5 section is the first thing in the body. It tells a reader with no context what the
+PR does and why, before any table.
+
+- Write two or three short sentences, as one paragraph. No bullets, no table, no heading under it.
+- Use everyday words. Say what a person saw before, what was wrong, and what they get now.
+- Do not name code, files, settings, endpoints, or product jargon. Name the product and the
+  screen or action that the person sees.
+- Do not copy the lead line. The lead line is for a reviewer; the ELI5 is for anyone.
+
 ## Lead line
 
 The lead line states the *soul* of the change — the one thing the PR exists to do. Everything
@@ -241,6 +257,9 @@ diffstat total without reconciling it to the table.
 A branch whose subject is giving guest users their own separate sign-in and limits:
 
 ```
+## ELI5
+Before, guests and team members came in through the same door and could do the same things. Now guests have their own door and a shorter list of what they can do, so a guest cannot act like a team member.
+
 ## Summary
 Guest users now sign in through their own entrance and follow their own limits, fully apart from team members.
 
@@ -273,13 +292,16 @@ Guest users now sign in through their own entrance and follow their own limits, 
 | Tests — 84 cases | 1,070 |
 ```
 
-Three behaviour rows, then five bullets of one sentence each, then two screenshot pairs. The two bullets that carry the subject come first, and the plumbing comes last.
+An ELI5 paragraph, three behaviour rows, then five bullets of one sentence each, then two screenshot pairs. The two bullets that carry the subject come first, and the plumbing comes last.
 The example names no file, function, endpoint, or setting. Each sentence says what a person can now do or what now happens.
 
-A single-concern branch with no UI gets one behaviour row, one bullet, one pair of terminal
+A single-concern branch with no UI gets an ELI5 paragraph, one behaviour row, one bullet, one pair of terminal
 screenshots, and a two-row size table:
 
 ```
+## ELI5
+Every helper kept poking the database every few seconds to say "I am still here", so the database never got to sleep. Now a helper that has nothing to do stays quiet, and the database can rest and cost less.
+
 ## Summary
 Agents no longer wake the database just to report that they are still running.
 

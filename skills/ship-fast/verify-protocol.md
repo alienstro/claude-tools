@@ -11,7 +11,10 @@ For each feature, read its test, its exit code, its log and each file in its pro
 with the Read tool. Then give one status:
 
 - `PASS`: the test runs the real product, not a fake or a mock of the product, and the proof
-  shows the claim of the feature. An exit code of 0 alone is not proof.
+  shows the claim of the feature. An exit code of 0 alone is not proof. A feature that drives
+  an external tool or service needs a live-test proof: the log of a live test against the real
+  tool, plus a frame in its proof folder when the tool has a screen. Without it, the status is
+  `FAIL`, unless `NOT CHECKABLE` applies.
 - `FAIL`: the test failed, the proof does not show the claim, the test checks something else
   or a fake, or the test has no assert that can fail.
 - `NO TEST`: `exit` says `no test`.

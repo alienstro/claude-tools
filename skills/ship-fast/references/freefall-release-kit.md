@@ -22,6 +22,9 @@ Source: https://github.com/walidboulanouar/freefall (README.md, CONTRIBUTING.md,
 | `assets/` | Logos, hero images, feature cards, app screenshots and one hook GIF |
 | `tests/` | Offline tests: fake providers, mock transport, synthetic frames |
 
+`live-proof.md` adds more release files: the PR template, the field report template, the
+product `SKILL.md`, `llms.txt`, `glama.json` for an MCP product, and `runs/`.
+
 ## 2. README order
 
 Keep this order. Each section is short and starts with the most useful fact.
@@ -90,10 +93,10 @@ Name each file `assets/<product>-<kind>-<name>[-dark|-light].<ext>`:
 Make app screenshots with code, not by hand:
 
 - **Shot mode.** The app takes a flag such as `--shot NAME`. It renders one window with
-  fake sample data, with no network, no microphone and no prompts. The script then captures
+  sample data, with no personal data, no network, no microphone and no prompts. The script then captures
   only that window, for example with `screencapture -l <window id>` on macOS.
-- **Demo stage.** A fixed fake backdrop, so a capture never shows the user's own windows.
-  The overlay demo plays on this backdrop for the hook GIF.
+- **Demo stage.** Freefall uses a fixed fake backdrop for the hook GIF. Ship-fast does not:
+  record the hook GIF live on a clean throwaway environment, as `live-proof.md` says.
 - **Check against the mock.** The shot mode lets an agent compare each window with the
   design mock.
 

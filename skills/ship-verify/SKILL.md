@@ -48,6 +48,12 @@ Write `verify/<id>.sh` for each line, such as `verify/F03.sh`, and commit them:
 - If the host cannot run a feature, such as a macOS feature on Linux, the test prints the
   reason and exits 3. Add the feature to the README under "Not verified" with the reason.
 - `verify/setup.sh` runs first, if it exists: install the product and its test tools there.
+- The offline tests stay the CI default. The live tests are opt-in: an ignore attribute, a
+  pytest marker or an env flag. A `verify/<id>.sh` test turns them on and runs them with the
+  keys of `keys.env`.
+- A feature that drives an external tool or service, such as a browser, an editor or an API,
+  needs a live-test proof: the log of a live test, plus a frame in the proof folder when the
+  tool has a screen. Never commit a screen recording.
 
 ## Step 3: Run the gate
 

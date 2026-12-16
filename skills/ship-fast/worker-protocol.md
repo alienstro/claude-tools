@@ -7,7 +7,8 @@ Follow these rules:
 - Do not commit, push or tag. The orchestrator commits after the review.
 - Do not edit files that the plan does not name, unless the plan task needs it.
 - Run the check command in the plan. Fix the code until the check passes, or until you are blocked.
-- Use fake sample data only. Never put a real name, email, key or token in code or assets.
+- Use fake data only for personal data. Never put a real name, email, key or token in code or
+  assets. Never fake the output of the product.
 - If a step is not possible, stop that step and continue with the next one.
 
 As your last action, write `.ship-fast/RESULT.md` in this format:

@@ -99,6 +99,9 @@ On `ship/<run>`, after all merges:
 1. Run the full test suite, lint and type check. The count of fails must not be higher
    than at the baseline. Each fail from the baseline that this round fixed is a win.
 2. Measure each metric from Step 1 again. Write a before/after table to `reviews/after.md`.
+   After a change that touches speed, run `bench` again. Compare the new run file with the
+   last committed run file. If `bench` wrote the same path, read the old one with
+   `git show HEAD:<path>`. Write both paths and the p50 and p95 of each in `reviews/after.md`.
 3. Take the same screenshots into `reviews/after/`. Open each pair with the Read tool, and
    check that nothing broke on a screen that no change touched.
 4. Run `evaluate` and `critique` again. Update `reviews/evaluate.md`, `reviews/critique.md`

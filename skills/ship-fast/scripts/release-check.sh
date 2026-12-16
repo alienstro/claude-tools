@@ -22,6 +22,14 @@ v="$HOME/.ship-fast/$(basename "$repo")/$run/VERIFIED"
   miss "a verify PASS for this exact tree (run ship-verify: spawn-worker.sh verify-list $run, then verify $run)"
 for f in PRODUCT.md DESIGN.md README.md Makefile CONTRIBUTING.md SECURITY.md .env.example; do has "$f"; done
 git -C "$repo" ls-tree --name-only "$c:.github/workflows" 2>/dev/null | grep -q . || miss ".github/workflows/ (CI)"
+# Each README benchmark number links to a committed run file (references/live-proof.md).
+# A here-string, not a pipe: grep -q in a pipe can end with SIGPIPE, and pipefail then skips the check.
+readme=$(git -C "$repo" cat-file blob "$c:README.md" 2>/dev/null)
+if grep -qi 'measured benchmarks' <<<"$readme"; then
+  links=$(grep -oE 'runs/[^])[:space:]"#]+' <<<"$readme" | sed 's/[.,;:]*$//' | sort -u)
+  [ -n "$links" ] || miss "runs/ (a run file link for the Measured benchmarks of the README)"
+  for f in $links; do has "$f"; done
+fi
 # The UX reviews of the whole app, with each Critical and High finding fixed.
 gate reviews/evaluate.md 'OPEN CRITICAL/HIGH: 0'
 gate reviews/critique.md 'OPEN CRITICAL/HIGH: 0'

@@ -94,7 +94,10 @@ run only. They do not change the user's global rules for other work.
 - Give each `PLAN.md` no more than 8 items.
 - Pass `--model` to each worker. Builders use `sonnet`. Reviewers use `sonnet`, or `opus` for
   auth, money, input to the user's machine, or data migration.
-- Use fake sample data in all code, screenshots and videos.
+- The demo and the screenshots show the real product. It does real work with real tools and
+  services. Record on a clean throwaway environment, such as a fresh browser profile, a test
+  account, a VM or an Xvfb desktop. Use fake data only for personal data, such as names, emails and contacts.
+  Never fake the output of the product. `references/live-proof.md` gives the format.
 - Every screenshot in the README and the launch kit comes from the real app. Never draw a
   screen that the app does not have.
 - Do not push, tag, publish or post anything without the user's explicit yes in chat.
@@ -282,14 +285,19 @@ When a builder exits:
 
 Read `references/freefall-release-kit.md` before Step 2. It records the release format of
 `walidboulanouar/freefall`: the README order, the `Makefile` targets, the asset names, the
-safety files, the CI and the launch post. Steps 2, 5 and 6 follow it. Plan a `shots` part
-and a `release-files` part in Step 2, so that workers build the shot mode, the `Makefile`,
-`CONTRIBUTING.md`, `SECURITY.md`, `.env.example` and the CI in parallel with the product.
+safety files, the CI and the launch post. Steps 2, 5 and 6 follow it. Also read
+`references/live-proof.md`: the live demo, the measured benchmarks, the opt-in live tests and
+the extra release files. Plan a `shots` part and a `release-files` part in Step 2, so that
+workers build the shot mode, the `bench` command, the `Makefile`, `CONTRIBUTING.md`,
+`SECURITY.md`, `.env.example`, the live-proof files and the CI in parallel with the product.
 
 ## Step 5: Make the launch kit (on the host)
 
 > **Caution:** The launch kit runs on the host, not in a worker. The sandbox blocks screen
-> recording and app windows. Close private windows first, and use only fake data on screen.
+> recording and app windows.
+
+> **Caution:** Close private windows and sign out of personal accounts before you record. Use
+> a clean throwaway environment, and show fake data only in place of personal data.
 
 > **Warning:** Do not draw assets with Pillow, canvas primitives or plain shapes. A run on
 > 2026-12-15 made placeholder art that way: hollow-square icons, clipped boxes, missing
@@ -309,7 +317,7 @@ Make these assets. Reuse the existing skills:
 | Asset | How |
 |---|---|
 | App screenshots, light and dark | The app's own shot command if it has one, such as a `--shot NAME` flag or a self-shot module. Otherwise the `do-screenshots` skill |
-| Demo GIF | Record the demo on a fake backdrop, then convert it with `ffmpeg` |
+| Hook GIF | Run `bench` first. Record a live capture of the real product on the clean environment, then convert it with `ffmpeg`. The caption names the apps and at least one measured number from a `runs/` file |
 | Launch video | The `hyperframes` skill, made from the screenshots and the demo script |
 | Hero image and "how it works" diagram | The `archify` or `stack-diagram` skill |
 
@@ -337,7 +345,9 @@ Put the hero, one card and one GIF frame in the final report.
 ## Step 6: Prepare the release
 
 1. Write the README in the order of section 2 of `references/freefall-release-kit.md`. Add
-   a "Preview: known issues" list in the "Roadmap" section.
+   a "Preview: known issues" list in the "Roadmap" section. Run `bench`, and add the
+   "Measured benchmarks" table and the platform status of `references/live-proof.md`. Link
+   each number to its `runs/` file and to the hardware line.
 2. Check that the `Makefile` (section 3), the safety files (section 5) and the CI
    (section 6) exist and work. Run `make help`, `make demo` and `make test` yourself.
 3. Run the `ship-verify` skill (`~/.claude/skills/ship-verify/SKILL.md`) on the final tree.

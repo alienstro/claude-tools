@@ -14,7 +14,7 @@ Tell the user this in your first message.
 
 ## Ask no questions
 
-Run from start to end without a question to the user. This rule overrides each skill that you
+After the start check of the next section, run to the end without a question to the user. This rule overrides each skill that you
 load, also when that skill says "ask" or "wait".
 
 - Never ask in any form: no AskUserQuestion, no Orca "Needs you" item or task, no list of
@@ -47,6 +47,29 @@ load, also when that skill says "ask" or "wait".
   is part of the run. Run each required step again from the first step that the change
   touches, then `release-check.sh` again.
 
+## Start: get what the run cannot make
+
+Some things only the user can give, such as an API key, an account, a paid service, a device or
+a host with another OS. Without them, the run cannot finish. So get them at the start, never
+in the middle:
+
+1. Before any other work, read the request, `.env.example`, the config files and the code of
+   the providers. List each key, account, service and device that the product needs to run
+   and to pass `ship-verify`.
+2. Check which ones exist already. A key exists if `~/.ship-fast/<repo>/keys.env` sets it.
+   Check only that the name is set. Never print, read out or log the value.
+3. If one is missing, ask once, in one message, for all of them. This is the only question of
+   the run. Name each one, what it is for, and where to get it. Tell the user to write the
+   keys into `~/.ship-fast/<repo>/keys.env` themselves, as `NAME=value` lines, and to run
+   `chmod 600` on it. Ask for test keys with a spend limit, not the user's main keys.
+   > **Warning:** Never ask the user to paste a key in chat. A key in chat stays in the
+   > transcript and in the logs.
+4. Wait for the answer, then check the names again. If the user says to skip one, continue
+   without it: use a fake in the tests, and mark each feature that needs it as not verified,
+   with the reason, in the README.
+
+`spawn-worker.sh verify` loads `keys.env` for the tests. The worker sandbox cannot read it.
+
 ## Required steps
 
 Never skip one of these. `scripts/release-check.sh` refuses the release while one is missing:
@@ -59,6 +82,8 @@ Never skip one of these. `scripts/release-check.sh` refuses the release while on
 5. Each launch asset, the hook GIF and the launch video, made from the current design (Step 5).
 6. `reviews/visual-check.md` with a pass of each item of the visual check (Step 5).
 7. The release files and the CI (Step 6).
+8. A `ship-verify` PASS for the exact tree of the release: each feature claim has an
+   end-to-end test with proof (Step 6).
 
 ## Rules for this workflow
 
@@ -315,7 +340,8 @@ Put the hero, one card and one GIF frame in the final report.
    a "Preview: known issues" list in the "Roadmap" section.
 2. Check that the `Makefile` (section 3), the safety files (section 5) and the CI
    (section 6) exist and work. Run `make help`, `make demo` and `make test` yourself.
-3. Run the release gate. On `RELEASE CHECK: FAIL`, do each missing step, then run it again:
+3. Run the `ship-verify` skill (`~/.claude/skills/ship-verify/SKILL.md`) on the final tree.
+   Then run the release gate. On `RELEASE CHECK: FAIL`, do each missing step, then run it again:
 
    ```bash
    ~/.claude/skills/ship-fast/scripts/release-check.sh <run> <product>

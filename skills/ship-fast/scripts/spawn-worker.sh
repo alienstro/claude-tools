@@ -2,10 +2,15 @@
 # Start one headless worker for the ship-fast skill, or commit its result.
 # Usage: spawn-worker.sh build|review|commit <run> <part> [model|commit-message]
 #        spawn-worker.sh review-design <run> [model]
+#        spawn-worker.sh verify-list <run> [model] | verify <run> [model]
 set -uo pipefail
 
-role=${1:?build, review, commit or review-design} run=${2:?run name}
-if [ "$role" = review-design ]; then part=design-gate arg4=${3:-opus}; else part=${3:?part name} arg4=${4:-}; fi
+role=${1:?build, review, commit, review-design, verify-list or verify} run=${2:?run name}
+case "$role" in
+  review-design) part=design-gate arg4=${3:-opus} ;;
+  verify-list|verify) part=verify arg4=${3:-opus} ;;
+  *) part=${3:?part name} arg4=${4:-} ;;
+esac
 model=${arg4:-sonnet}
 skill_dir=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(git rev-parse --show-toplevel) || exit 2
@@ -86,6 +91,104 @@ if [ "$role" = review-design ]; then
   rm -f -- "$prior"; echo "$tree" > "$approval"; exit 0
 fi
 
+# The feature gate: an agent that did not write the code lists every feature claim, the real
+# app runs one test for each, and a second agent judges the proof. Workers cannot write here.
+verified="$base/VERIFIED"
+# The product without verify/: adding the tests must not make the feature list stale.
+product_hash() { git -C "$repo" ls-tree "$1" | grep -v $'\tverify$' | git hash-object --stdin; }
+if [ "$role" = verify-list ] || [ "$role" = verify ]; then
+  commit=$(git -C "$repo" rev-parse --verify -q "ship/$run^{commit}") || { echo "ERROR: no branch ship/$run" >&2; exit 2; }
+  tree=$(git -C "$repo" rev-parse "$commit^{tree}") || exit 2
+  mkdir -p "$rev" || exit 2
+  # src/ is the reviewer's copy. No test runs in it, so no test can change what the reviewer reads.
+  rm -rf -- "$rev/src" "$rev/REVIEW.md" "$verified"
+  export_tree "$common" "$tree" "$rev/src" || exit 2
+  if [ "$role" = verify-list ]; then
+    rm -f -- "$rev/FEATURES.md" "$rev/FEATURES.tree"
+    run_reviewer "$rev" feature-list-protocol.md "List every feature that the product in src/ claims. Write only the list as your answer."
+    [ "$code" = 0 ] && grep -qE '^F[0-9]+ \|' "$rev/REVIEW.md" || { echo "ERROR: no feature list. See $log" >&2; exit 1; }
+    mv -- "$rev/REVIEW.md" "$rev/FEATURES.md"
+    product_hash "$tree" > "$rev/FEATURES.tree"
+    echo "== features: $(grep -cE '^F[0-9]+ \|' "$rev/FEATURES.md")"; grep -E '^F[0-9]+ \|' "$rev/FEATURES.md"; exit 0
+  fi
+  [ -f "$rev/FEATURES.md" ] || { echo "ERROR: run verify-list first" >&2; exit 2; }
+  [ "$(cat "$rev/FEATURES.tree" 2>/dev/null)" = "$(product_hash "$tree")" ] ||
+    { echo "ERROR: the product changed after verify-list. Run verify-list again." >&2; exit 2; }
+  # results/<id>/ holds the exit code and the log: only this script writes there.
+  # proof/<id>/ is the one folder that the test can write. work/<id>/ is a fresh copy of the tree.
+  res="$rev/results"; rm -rf -- "$res" "$rev/proof" "$rev/work"; mkdir -p "$res" "$rev/proof" "$rev/work"
+  keys="$HOME/.ship-fast/$(basename "$repo")/keys.env"
+  # shortcut: the network stays open, so a test that needs a key can send it out. Give test keys
+  # with a spend limit. Use a VM for a product that you do not trust.
+  sandboxed() {   # <work folder> <proof folder> <command...>
+    local work=$1 proof=$2; shift 2
+    if command -v bwrap >/dev/null; then
+      local c binds=()
+      for c in .cache .npm .pnpm-store .local/share/pnpm; do [ -d "$HOME/$c" ] && binds+=(--bind "$HOME/$c" "$HOME/$c"); done
+      bwrap --die-with-parent --new-session --unshare-pid --unshare-ipc --unshare-uts \
+        --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs "$HOME" "${binds[@]}" \
+        --bind "$work" "$work" --bind "$proof" "$proof" --chdir "$work" "$@"
+    elif command -v sandbox-exec >/dev/null; then
+      # shortcut: macOS starts from allow-default, because a deny-default profile breaks most
+      # tool chains. It blocks the home folder, writes, Apple Events and app launches.
+      sandbox-exec -p "(version 1)(allow default)
+        (deny file-read* (subpath \"$HOME\"))
+        (deny file-write* (subpath \"/\"))
+        (deny appleevent-send)
+        (deny mach-lookup (global-name \"com.apple.coreservices.launchservicesd\"))
+        (allow file-read* file-write* (subpath \"$work\") (subpath \"$proof\")
+          (subpath \"$HOME/Library/Caches\") (subpath \"$HOME/.cache\") (subpath \"$HOME/.npm\"))
+        (allow file-write* (subpath \"/private/tmp\") (subpath \"/private/var/folders\") (subpath \"/dev\"))" \
+        bash -c 'cd "$0" && exec "$@"' "$work" "$@"
+    else
+      echo "ERROR: no bwrap or sandbox-exec, so the tests cannot run in a sandbox" >&2; return 2
+    fi
+  }
+  # Remove each key value of 8 or more characters from a log or proof file. Links and special
+  # files are deleted first, so a test cannot point this step at a file outside its folder.
+  redact() {
+    find "$@" ! -type f ! -type d -delete 2>/dev/null
+    [ -f "$keys" ] || return 0
+    python3 -I - "$keys" "$@" <<'PY'
+import os, sys
+vals = [l.split("=", 1)[1].strip().strip("'\"") for l in open(sys.argv[1]) if "=" in l and not l.lstrip().startswith("#")]
+vals = [v for v in vals if len(v) >= 8]
+for top in sys.argv[2:]:
+    for root, _, files in os.walk(top):
+        for f in files:
+            p = os.path.join(root, f)
+            try:
+                fd = os.open(p, os.O_RDWR | os.O_NOFOLLOW)
+                with os.fdopen(fd, "r+", encoding="utf-8") as h:
+                    t = h.read(); n = t
+                    for v in vals: n = n.replace(v, "[KEY REMOVED]")
+                    if n != t: h.seek(0); h.write(n); h.truncate()
+            except (UnicodeDecodeError, OSError):
+                continue
+PY
+  }
+  run_test() {   # <id>; each test gets a fresh copy of the tree, and setup.sh runs in that copy
+    local id=$1 work="$rev/work/$1" proof="$rev/proof/$1" out="$res/$1"
+    mkdir -p "$proof" "$out" && export_tree "$common" "$tree" "$work" || { echo "export failed" > "$out/exit"; return; }
+    local cmd="bash verify/$id.sh \"\$0\""
+    [ -f "$work/verify/setup.sh" ] && cmd="bash verify/setup.sh \"\$0\" && $cmd"
+    ( set -a && { [ ! -f "$keys" ] || . "$keys"; } && set +a &&
+      sandboxed "$work" "$proof" timeout 900 bash -c "$cmd" "$proof" ) < /dev/null > "$out/log.txt" 2>&1
+    echo $? > "$out/exit"
+    rm -rf -- "$work"; redact "$proof" "$out"
+  }
+  for id in $(grep -oE '^F[0-9]+' "$rev/FEATURES.md"); do
+    if [ -f "$rev/src/verify/$id.sh" ]; then run_test "$id"; else mkdir -p "$res/$id" "$rev/proof/$id"; echo "no test" > "$res/$id/exit"; fi
+    echo "$id exit=$(cat "$res/$id/exit")"
+  done
+  run_reviewer "$rev" verify-protocol.md "Judge each feature of FEATURES.md. Its test is src/verify/<id>.sh. Its exit code and log are in results/<id>/, and its proof files are in proof/<id>/. Read README.md in src/ too."
+  echo "== verify $run exit=$code"
+  if [ -n "$out" ]; then printf '%s\n' "$out" | head -60; else echo "NO OUTPUT"; tail -20 "$log"; fi
+  [ "$code" = 0 ] || exit "$code"
+  passed "$rev" || exit 1
+  echo "$tree" > "$verified"; exit 0
+fi
+
 case "$part" in *[!A-Za-z0-9._-]*|'') echo "ERROR: part name must be [A-Za-z0-9._-]" >&2; exit 2 ;; esac
 [ -f "$plan" ] || { echo "ERROR: no plan at $plan" >&2; exit 2; }
 git -C "$repo" rev-parse --verify -q "ship/$run" >/dev/null || { echo "ERROR: no branch ship/$run" >&2; exit 2; }
@@ -122,7 +225,7 @@ cat > "$settings" <<EOF
       "allowWrite": ["$HOME/.npm", "$HOME/.cache", "$HOME/Library/Caches", "$HOME/.pnpm-store", "$HOME/Library/pnpm"],
       "denyRead": ["$HOME/.ssh", "$HOME/.aws", "$HOME/.azure", "$HOME/.kube", "$HOME/.docker", "$HOME/.gnupg",
                    "$HOME/.config/gh", "$HOME/.config/gcloud", "$HOME/.config/git", "$HOME/.claude", "$HOME/.impeccable",
-                   "$HOME/.netrc", "$HOME/.git-credentials", "$HOME/.npmrc", "$HOME/.pypirc", "$HOME/Library/Keychains"]
+                   "$HOME/.netrc", "$HOME/.git-credentials", "$HOME/.ship-fast/$(basename "$repo")/keys.env", "$base/verify.review", "$HOME/.npmrc", "$HOME/.pypirc", "$HOME/Library/Keychains"]
     },
     "network": {
       "allowedDomains": ["api.anthropic.com", "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "codeload.github.com", "objects.githubusercontent.com"]
@@ -130,7 +233,7 @@ cat > "$settings" <<EOF
   },
   "permissions": {
     "deny": ["Read($HOME/.ssh/**)", "Read($HOME/.aws/**)", "Read($HOME/.config/gh/**)", "Read($HOME/.netrc)", "Read($HOME/.git-credentials)",
-             "Read(**/.env)", "Read(**/.env.*)", "Edit(**/.env)", "Bash(git push*)", "Bash(git commit*)", "Bash(git remote*)"]
+             "Read(**/.env)", "Read($HOME/.ship-fast/**/keys.env)", "Read($base/verify.review/**)", "Read(**/.env.*)", "Edit(**/.env)", "Bash(git push*)", "Bash(git commit*)", "Bash(git remote*)"]
   }
 }
 EOF
@@ -228,7 +331,7 @@ commit)
   out=$(safe_git log --oneline -1 "$c")
   ;;
 *)
-  echo "ERROR: role must be build, review or commit" >&2; exit 2 ;;
+  echo "ERROR: role must be build, review, commit, review-design, verify-list or verify" >&2; exit 2 ;;
 esac
 
 echo "== $role $part exit=$code"

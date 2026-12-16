@@ -17,6 +17,12 @@ The differences from `ship-fast`: the product has users or a release already, so
 must keep what works. Each change starts from a measured baseline, and it shows a before/after
 result.
 
+## Step 0: Get what the run cannot make
+
+Do the section "Start: get what the run cannot make" of `ship-fast` first. For example, a
+local model needs Ollama on the host, and a new provider needs its API key. This is the only
+question of the run.
+
 ## Step 1: Measure the baseline (no changes yet)
 
 1. Read `PRODUCT.md`, `DESIGN.md`, the README "known issues" list, `reviews/` and the last
@@ -107,8 +113,10 @@ On `ship/<run>`, after all merges:
 3. Add the release notes to `CHANGELOG.md`: Features, Fixes, Performance (with the
    before/after numbers), Upgrades, and Breaking changes with their migration.
 4. Update the README "known issues" list from `reviews/backlog.md`.
-5. Run `release-check.sh <run> <product>`. Do each missing step until it passes.
-6. Stop. Show the user the `RELEASE CHECK: PASS` line, the before/after table, the release
+5. Run the `ship-verify` skill on the final tree. It checks every feature, not only the
+   changed ones, so it also finds a feature that this round broke.
+6. Run `release-check.sh <run> <product>`. Do each missing step until it passes.
+7. Stop. Show the user the `RELEASE CHECK: PASS` line, the feature table of `ship-verify`, the before/after table, the release
    notes and the changed assets. Push, tag or publish only after the user says yes.
 
 ## Report

@@ -23,7 +23,20 @@ load, also when that skill says "ask" or "wait".
 - Never ask whether to do a required step. Do it. A required step is never optional, also
   when the time box is short or when it costs more model calls.
 - Make every decision yourself, and the design decisions too: audience, main screen, stack,
-  style, colors, fonts, name and scope. Take the option that is the normal industry practice.
+  style, colors, fonts, name and scope.
+- For each choice, take what most teams use for that job today, unless the user named
+  something else. Use this order:
+  1. What the user said.
+  2. What the repo already uses: its language, framework, package manager (from the lock
+     file), test tool and style.
+  3. What the official docs of the stack recommend.
+  4. The most used option that is still maintained, such as the one with the most downloads
+     or stars and a release in the last 6 months.
+
+  Examples: Ollama for local models, React with Tailwind and shadcn/ui for a web UI, Vitest
+  or pytest for tests, and the official SDK of a service. Do not choose a new, rare or
+  custom option because it is clever. Write each choice and its reason under
+  `## Assumptions`.
 - Write each decision that the user did not make in `PRODUCT.md` under `## Assumptions`. Show
   the list in the final report.
 - If the request gives a design, such as a link, a picture or a style, follow it.

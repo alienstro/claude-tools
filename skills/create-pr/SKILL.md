@@ -13,6 +13,16 @@ summary — a lead line, an old/new behaviour table, at most five one-sentence b
 Every PR carries the screenshot table. A PR without it does not open.
 Nothing else. Write it in simple, everyday words for a reader who does not know the code. Say what changes for a user, an owner, or an operator, and why. Do not name files, folders, functions, classes, variables, endpoints, env vars, or other code names. The diff carries those.
 
+## Pre-approved run
+
+A run is pre-approved when the request or the brief names the base branch and says that the
+user approved the push and the PR, as a handoff brief does. The practice is to approve one
+time, not at each gate. In a pre-approved run:
+
+- Do not ask in step 3, and do not wait for an answer to the screen list or the lead line. Decide, and continue.
+- A "STOP and tell the user" ends the run. Write the reason in your final report, and do not wait for an answer.
+- Put each flag of step 7 in your final report.
+
 ## Steps
 
 1. Gather context:
@@ -20,17 +30,19 @@ Nothing else. Write it in simple, everyday words for a reader who does not know 
    - Base branch: default to `main` unless the user names another.
    - Commits on the branch: `git log --oneline <base>..HEAD`
    - Changed files: `git diff --stat <base>...HEAD`
-   - Diff: `git diff <base>...HEAD`
+   - Diff: `git diff <base>...HEAD`. If you wrote the change in this session, do not print it again.
    - Per-area line counts: `git diff <base>...HEAD --numstat -- <path>` (see "Size table"). Use the three-dot branch diff exactly; do not count the working tree, commit totals, or a guessed subset.
    - For anything nontrivial, open the key changed files (the new and most-changed
      source) and read enough to know what the change actually does — the diffstat says
-     what moved, the file bodies say what it does.
+     what moved, the file bodies say what it does. If this session wrote the change, do not
+     read the files again: they are in the context.
    - Intent signals: read the comments, docstrings, test names, and changed
      defaults inside the diff — the *why* usually lives there, not in the commits.
    - Screenshots: take the Before and After shots now (see "Screenshots").
 2. If the branch has no commits ahead of base, STOP and tell the user.
    If a Before or an After shot is missing or bad, STOP and tell the user. Do not open the PR without it.
-3. Confirm the base branch and scope with the user before pushing or opening — the user drives
+   A text Before cell that "Screenshots" permits is not a missing shot.
+3. Unless the run is pre-approved, confirm the base branch and scope with the user before pushing or opening — the user drives
    git history, so never assume. Flag anything unusual (wrong base, unrelated commits).
    If the repository has more than one long-lived integration branch, and the change is
    also necessary on a branch that is not the base, tell the user now. Add one last bullet
@@ -96,6 +108,7 @@ file lists.
 Every PR carries a Before and an After screenshot of each change, at least one pair. A
 reviewer judges a change from the pictures, not from the code names in the diff. The
 screenshot table is required. Never leave it out, and never open the PR without it.
+One row can have text in its Before cell: the row of a change with no visible behaviour.
 
 **A screenshot of the real page is required when a page can show the change.** Decide from
 what a person sees, not from the file list. An API, a config, a catalogue, or a flag change
@@ -115,7 +128,7 @@ Pick the subject of each pair from the kind of change:
 | Behaviour that a page shows: an API, a catalogue, a config, or a flag that changes what a page renders | **Each page or app screen that shows it.** Terminal output can follow as extra rows |
 | A chat reply, an email, or an SMS | The message in the chat app, the inbox, or the provider log |
 | Behaviour that no page shows: an agent reply, a CLI, a job, a webhook | The terminal output of one command that shows the behaviour, such as a `curl` call or a CLI run |
-| No visible behaviour: a refactor, a test, a dependency bump, a config | The terminal output of the check that proves the change, such as the tests or the typecheck of the changed code |
+| No visible behaviour: a refactor, a test, a dependency bump, a config | After: the terminal output of the check that proves the change, such as the tests or the typecheck of the changed code. If `/do-tests` ran in this session, use its output and do not run the check again. Before: one line of text, such as "No visible change: a refactor." Do not run the base |
 | Docs | The changed page, rendered as HTML |
 
 Put the UI rows first in the table, and the terminal rows below them. If a screen does not
@@ -126,7 +139,8 @@ one-line text in the Before cell. Example: "Same on dev: QR Ph, GCash, Maya and 
    each surface, platform, way in, state, role, theme, width and control screen that the
    change touches. Each row gets one pair. There is no limit on the number of pairs. Put the
    pairs closest to the soul of the change first. Show the screen list to the user, with a
-   "Not affected" line for each skipped axis.
+   "Not affected" line for each skipped axis. If no page shows the change, the screen list
+   is one terminal row: do not read `screens-and-tools.md`.
 2. Take the After shot from `HEAD`. Use fake data only, and keep each script, the data, and
    the viewport in the scratchpad.
    - Pick the tool for each screen from the tool order in `screens-and-tools.md`. Use the
@@ -144,7 +158,10 @@ one-line text in the Before cell. Example: "Same on dev: QR Ph, GCash, Maya and 
      `<pre>` tag of a small HTML file with a dark background and a monospace font. Shoot that
      file with `node ~/.claude/skills/do-screenshots/scripts/shot.js --url file://<path>.html --out <png>`.
      Put the command itself on the first line of the output, so a reviewer sees what ran.
-3. Take the Before shot from the PR base. Make a worktree of the merge base in the scratchpad
+3. Take the Before shot from the PR base. The practice is to use again what exists: a shot
+   or an install.
+   - If Before shots of this change are in the scratchpad, use them. Do not make them again.
+   - Otherwise, use a worktree. Make a worktree of the merge base in the scratchpad
    (`git worktree add <scratchpad>/base $(git merge-base origin/<base> HEAD)`), install it
    with `pnpm install --frozen-lockfile --prefer-offline`, and run the same script or command,
    the same data, and the same viewport against it. Remove the worktree after the shot

@@ -53,7 +53,7 @@ for example to push the work first.
 
 | The user says | Mode | The agent ends with |
 |---|---|---|
-| `/handoff-task <task>` | PR (default) | `/code-review medium --fix`, `/do-tests`, `/create-commit`, then `/create-pr` to the PR target that you find |
+| `/handoff-task <task>` | PR (default) | `/code-review <review level> --fix`, `/do-tests`, `/create-commit`, then `/create-pr` to the PR target that you find |
 | `/handoff-task <task> and pr to <branch>` | PR | The same steps, to `<branch>` |
 | `/handoff-task <task> local`, "no PR" or "do not push" | Local | A local commit. No push, no PR |
 
@@ -74,6 +74,18 @@ the brief must name the target. Take the first match in this order:
 Create the worktree from the PR target, so that the PR carries only the agent's commits.
 If the PR target differs from the worktree base ref, pass `--base-branch <PR target>`.
 In the report, name the PR target and the rule that chose it, so the user can stop a wrong one.
+
+## Review level
+
+The practice is risk-based review: the depth of the review fits the risk of the change.
+You set the level and write it in the brief. A `high` review takes about 8 minutes, and a `medium` review about 2.
+
+- `high`: the change adds, changes or removes logic for money, credit, sign-in, permissions,
+  concurrency, a data migration or the states of a flow.
+- `low`: the change adds no logic and touches no file of that list: docs, copy, a rename, or a
+  removal of unused code. A `low` review does not check the repository rules.
+- `medium`: all other work. A rename or a removal of unused code in a file of that list is also `medium`.
+- When you are not sure, use the higher level.
 
 ## Steps
 
@@ -167,6 +179,7 @@ Rules: follow AGENTS.md. Use test-driven development: change or add tests first.
 Before you change code, list the existing behaviour that the change can affect: the callers
 of each function that you change, the state that they share, and the user texts that they show.
 Run the tests of those parts first, so that you know that they pass before your change.
+If a page shows the change, take its Before shot before your first edit. /create-pr uses it again.
 Write one test for each "Done when" item. For a bug, the test must fail before the fix.
 Search the repository for the same problem in other places: each platform, channel, role and
 flow that has the same logic. Fix the shared code one time. If you do not fix a place, name it
@@ -192,11 +205,11 @@ Do not push and do not open a PR.
 
 ```text
 When the work is done, do these five steps in this order:
-1. Run `git add -N .` so that the review sees new files. Then run /code-review medium --fix.
+1. Run `git add -N .` so that the review sees new files. Then run /code-review <review level> --fix.
    Fix each finding that it reports. Skip a false finding, and give the reason in the report.
-   Do not ask the user which findings to fix. One review round only. Use `high` in place of
-   `medium` when the change touches money, sign-in, permissions, a data migration or the
-   states of a flow.
+   Do not ask the user which findings to fix. One review round only. Raise the level to `high` when
+   your diff adds, changes or removes logic for money, credit, sign-in, permissions,
+   concurrency, a data migration or the states of a flow. Never lower the level.
 2. Run /do-tests. It checks the code that you changed and the tests that read it. If a
    check fails, fix it, and run /do-tests again. Do not go to step 3 while a check fails.
 3. Run /create-commit on branch <branch>. Use no AI attribution trailer.
@@ -205,6 +218,7 @@ When the work is done, do these five steps in this order:
    only the last commit. If it fails, fix it one time, commit again, and report the result.
 4. Run /create-pr with the base branch <PR target>. The user approved the push and the PR
    to <PR target> in advance: this brief is that approval, so do not stop to ask for it.
+   This is a pre-approved run: obey "Pre-approved run" of /create-pr.
    The PR links no issue. Use no AI attribution line in the PR body.
 5. Write the final report as soon as the PR opens. Do not wait for the CI checks and do not
    read them: the person who started you watches them. If they send you a message that a

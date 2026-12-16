@@ -48,7 +48,8 @@ run_reviewer() {   # <folder> <protocol> <prompt>; writes REVIEW.md in the folde
   jq -r 'select(.type=="result") | .result // empty' "$log" > "$1/REVIEW.md" 2>/dev/null
   out=$(cat "$1/REVIEW.md")
 }
-passed() { head -1 "$1/REVIEW.md" 2>/dev/null | grep -qx 'VERDICT: PASS'; }
+# The first VERDICT line counts, also when a reviewer writes a summary line before it.
+passed() { grep -m1 '^VERDICT: ' "$1/REVIEW.md" 2>/dev/null | grep -qx 'VERDICT: PASS'; }
 
 # The design gate: no builder starts before a reviewer passed the committed design.
 approval="$base/DESIGN-APPROVED"   # Workers cannot write here.

@@ -208,7 +208,8 @@ When a builder exits:
    ```
 
 5. If the verdict is `VERDICT: FAIL`, append the FAIL lines to the plan under `## Fix`. Start
-   the builder again. Allow two fix rounds. After a third FAIL, do not merge the part. Cut
+   the builder again. The next review is a re-review: it checks the last FAIL lines, and fails
+   only for a line that is not fixed or a serious new problem. Allow two fix rounds. After a third FAIL, do not merge the part. Cut
    it from the preview, write it in the known issues, and continue with the other parts. If
    the product cannot run without it, write a smaller plan for it and start again.
 6. If the verdict is `VERDICT: PASS`, run the plan's check command yourself in a sandboxed

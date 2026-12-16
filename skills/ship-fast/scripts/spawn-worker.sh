@@ -166,7 +166,10 @@ review)
   [ -d "$wt" ] || { echo "ERROR: no worktree $wt" >&2; exit 2; }
   # Keep shots and DETECT.txt that the orchestrator put in the review folder.
   mkdir -p "$rev/shots"
-  rm -rf -- "$rev/REVIEW.md" "$rev/DIFF.patch" "$rev/ANTI-PATTERNS.md" "$rev/PLAN.md" "$rev/RESULT.md" "$rev/TREE" "$rev/src"
+  # A re-review checks the last FAIL list, so the fix rounds converge. Workers cannot write here.
+  prior="$base/$part.prior.md"
+  if [ -f "$rev/REVIEW.md" ] && ! passed "$rev"; then cp -- "$rev/REVIEW.md" "$prior"; fi
+  rm -rf -- "$rev/PRIOR-REVIEW.md" "$rev/REVIEW.md" "$rev/DIFF.patch" "$rev/ANTI-PATTERNS.md" "$rev/PLAN.md" "$rev/RESULT.md" "$rev/TREE" "$rev/src"
   # Freeze the worktree into one tree object. The diff, the reviewer's copy and the commit all
   # use this tree, so a change after this point cannot reach the commit. .ship-fast/ is in
   # info/exclude, so the add skips it. The worker never commits, so HEAD is its start point.
@@ -200,7 +203,12 @@ review)
   read_worker_file "$wt/.ship-fast/RESULT.md" > "$rev/RESULT.md"
   write_catalog "$rev/ANTI-PATTERNS.md"
   # The reviewer runs in the review folder, never in the worker's worktree.
-  run_reviewer "$rev" reviewer-protocol.md "The review folder is the current folder. Review DIFF.patch against PLAN.md. Read RESULT.md for the worker's claims. The reviewed files are in src/; read them when the diff is not enough."
+  ask="The review folder is the current folder. Review DIFF.patch against PLAN.md. Read RESULT.md for the worker's claims. The reviewed files are in src/; read them when the diff is not enough."
+  if [ -f "$prior" ]; then
+    cp -- "$prior" "$rev/PRIOR-REVIEW.md"
+    ask="$ask This is a re-review: read PRIOR-REVIEW.md and follow the re-review rules of your protocol."
+  fi
+  run_reviewer "$rev" reviewer-protocol.md "$ask"
   ;;
 commit)
   msg=${arg4:?commit message}
@@ -212,6 +220,7 @@ commit)
   parent=$(safe_git rev-parse --verify HEAD) || exit 2
   c=$(safe_git commit-tree "$tree" -p "$parent" -m "$msg") || exit 2
   safe_git update-ref "refs/heads/ship/$run--$part" "$c" "$parent" || exit 2
+  rm -f -- "$base/$part.prior.md"
   code=0
   out=$(safe_git log --oneline -1 "$c")
   ;;

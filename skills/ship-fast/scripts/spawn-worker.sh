@@ -145,6 +145,8 @@ build)
   rm -rf -- "$wt/.claude"
   safe_git checkout -q HEAD -- .claude 2>/dev/null || true
   # Recreate the folder, so no link from an earlier run survives. A rebuild needs a new review.
+  # Keep the last FAIL list for the re-review before the review folder goes.
+  if [ -f "$rev/REVIEW.md" ] && ! passed "$rev"; then cp -- "$rev/REVIEW.md" "$base/$part.prior.md"; fi
   rm -rf -- "$wt/.ship-fast" "$rev"
   mkdir -p "$wt/.ship-fast"
   cp -- "$plan" "$wt/.ship-fast/PLAN.md"

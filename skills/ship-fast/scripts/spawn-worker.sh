@@ -48,7 +48,8 @@ run_reviewer() {   # <folder> <protocol> <prompt>; writes REVIEW.md in the folde
   jq -r 'select(.type=="result") | .result // empty' "$log" > "$1/REVIEW.md" 2>/dev/null
   out=$(cat "$1/REVIEW.md")
 }
-passed() { head -1 "$1/REVIEW.md" 2>/dev/null | grep -qx 'VERDICT: PASS'; }
+# The first VERDICT line counts, also when a reviewer writes a summary line before it.
+passed() { grep -m1 '^VERDICT: ' "$1/REVIEW.md" 2>/dev/null | grep -qx 'VERDICT: PASS'; }
 
 # The design gate: no builder starts before a reviewer passed the committed design.
 approval="$base/DESIGN-APPROVED"   # Workers cannot write here.
@@ -61,6 +62,9 @@ if [ "$role" = review-design ]; then
   has PRODUCT.md; has design/tokens.css
   for s in main empty busy error confirm; do has "design/screens/$s.html"; has "design/png/$s.png"; done
   [ "$fail" = 0 ] || exit 2
+  # A re-review checks the last FAIL list, so the rounds converge. Workers cannot write here.
+  prior="$base/design-gate.prior.md"
+  if [ -f "$rev/REVIEW.md" ] && ! passed "$rev"; then cp -- "$rev/REVIEW.md" "$prior"; fi
   rm -rf -- "$rev" "$approval"
   mkdir -p "$rev" || exit 2
   export_tree "$common" "$tree" "$rev/design" || exit 2
@@ -68,12 +72,18 @@ if [ "$role" = review-design ]; then
   # Exit 0 of detect means no finding.
   "$HOME/.claude/skills/impeccable/scripts/impeccable" detect "$rev/design" >&2 || { echo "ERROR: impeccable detect did not pass on design/" >&2; exit 2; }
   write_catalog "$rev/ANTI-PATTERNS.md"
-  run_reviewer "$rev" design-reviewer-protocol.md "Review the design in the current folder. Read every PNG in design/png first."
+  if [ -f "$prior" ]; then
+    cp -- "$prior" "$rev/PRIOR-REVIEW.md"
+    ask="Re-review the design in the current folder. Read every PNG in design/png first, then PRIOR-REVIEW.md. Follow the re-review rules of your protocol."
+  else
+    ask="Review the design in the current folder. Read every PNG in design/png first."
+  fi
+  run_reviewer "$rev" design-reviewer-protocol.md "$ask"
   echo "== $role $run exit=$code"
   if [ -n "$out" ]; then printf '%s\n' "$out" | head -45; else echo "NO OUTPUT"; tail -20 "$log"; fi
   [ "$code" = 0 ] || exit "$code"
   passed "$rev" || exit 1
-  echo "$tree" > "$approval"; exit 0
+  rm -f -- "$prior"; echo "$tree" > "$approval"; exit 0
 fi
 
 case "$part" in *[!A-Za-z0-9._-]*|'') echo "ERROR: part name must be [A-Za-z0-9._-]" >&2; exit 2 ;; esac
@@ -136,6 +146,8 @@ build)
   rm -rf -- "$wt/.claude"
   safe_git checkout -q HEAD -- .claude 2>/dev/null || true
   # Recreate the folder, so no link from an earlier run survives. A rebuild needs a new review.
+  # Keep the last FAIL list for the re-review before the review folder goes.
+  if [ -f "$rev/REVIEW.md" ] && ! passed "$rev"; then cp -- "$rev/REVIEW.md" "$base/$part.prior.md"; fi
   rm -rf -- "$wt/.ship-fast" "$rev"
   mkdir -p "$wt/.ship-fast"
   cp -- "$plan" "$wt/.ship-fast/PLAN.md"
@@ -157,7 +169,10 @@ review)
   [ -d "$wt" ] || { echo "ERROR: no worktree $wt" >&2; exit 2; }
   # Keep shots and DETECT.txt that the orchestrator put in the review folder.
   mkdir -p "$rev/shots"
-  rm -rf -- "$rev/REVIEW.md" "$rev/DIFF.patch" "$rev/ANTI-PATTERNS.md" "$rev/PLAN.md" "$rev/RESULT.md" "$rev/TREE" "$rev/src"
+  # A re-review checks the last FAIL list, so the fix rounds converge. Workers cannot write here.
+  prior="$base/$part.prior.md"
+  if [ -f "$rev/REVIEW.md" ] && ! passed "$rev"; then cp -- "$rev/REVIEW.md" "$prior"; fi
+  rm -rf -- "$rev/PRIOR-REVIEW.md" "$rev/REVIEW.md" "$rev/DIFF.patch" "$rev/ANTI-PATTERNS.md" "$rev/PLAN.md" "$rev/RESULT.md" "$rev/TREE" "$rev/src"
   # Freeze the worktree into one tree object. The diff, the reviewer's copy and the commit all
   # use this tree, so a change after this point cannot reach the commit. .ship-fast/ is in
   # info/exclude, so the add skips it. The worker never commits, so HEAD is its start point.
@@ -191,7 +206,12 @@ review)
   read_worker_file "$wt/.ship-fast/RESULT.md" > "$rev/RESULT.md"
   write_catalog "$rev/ANTI-PATTERNS.md"
   # The reviewer runs in the review folder, never in the worker's worktree.
-  run_reviewer "$rev" reviewer-protocol.md "The review folder is the current folder. Review DIFF.patch against PLAN.md. Read RESULT.md for the worker's claims. The reviewed files are in src/; read them when the diff is not enough."
+  ask="The review folder is the current folder. Review DIFF.patch against PLAN.md. Read RESULT.md for the worker's claims. The reviewed files are in src/; read them when the diff is not enough."
+  if [ -f "$prior" ]; then
+    cp -- "$prior" "$rev/PRIOR-REVIEW.md"
+    ask="$ask This is a re-review: read PRIOR-REVIEW.md and follow the re-review rules of your protocol."
+  fi
+  run_reviewer "$rev" reviewer-protocol.md "$ask"
   ;;
 commit)
   msg=${arg4:?commit message}
@@ -203,6 +223,7 @@ commit)
   parent=$(safe_git rev-parse --verify HEAD) || exit 2
   c=$(safe_git commit-tree "$tree" -p "$parent" -m "$msg") || exit 2
   safe_git update-ref "refs/heads/ship/$run--$part" "$c" "$parent" || exit 2
+  rm -f -- "$base/$part.prior.md"
   code=0
   out=$(safe_git log --oneline -1 "$c")
   ;;

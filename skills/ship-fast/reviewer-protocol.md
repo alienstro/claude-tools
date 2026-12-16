@@ -24,6 +24,16 @@ Check these points:
    High is a FAIL. Name the pattern, for example "Destructive Defaults" or "Missing Feedback".
 9. Code style, naming and small cleanups are notes only. They never cause a FAIL.
 
+## Re-review
+
+If the review folder has `PRIOR-REVIEW.md`, this is a re-review. The earlier review is the fixed
+list of what must change, so the fix rounds come to an end:
+
+- Check each FAIL line of `PRIOR-REVIEW.md`. Say `fixed` or `not fixed` for each one.
+- FAIL only for a line that is not fixed, or for a new problem that the fix adds and that breaks
+  a "Done when" item, the safety of the user's machine, or the user's data.
+- Write each other new problem under `Known issues`. It does not cause a FAIL.
+
 Write your answer as plain text. The first line must be exactly one of these:
 
 ```

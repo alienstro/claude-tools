@@ -23,6 +23,17 @@ Each of these points is a FAIL:
 
 Do not FAIL a design only because you prefer a different style.
 
+## Re-review
+
+If the folder has `PRIOR-REVIEW.md`, this is a re-review. The earlier review is the fixed list
+of what must change, so the rounds come to an end:
+
+- Check each FAIL line of `PRIOR-REVIEW.md`. Say `fixed` or `not fixed` for each one.
+- FAIL only for a line that is not fixed, or for a new problem that breaks rule 1, 2 or 8, or
+  that makes a screen unusable (text that cannot be read, a mark on the wrong target).
+- Do not FAIL for a new small problem. Write it under `Known issues` after the FAIL causes.
+  The orchestrator puts these in the release notes.
+
 Write your answer as plain text. The first line must be exactly one of these:
 
 ```

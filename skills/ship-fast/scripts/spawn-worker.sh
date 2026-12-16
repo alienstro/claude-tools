@@ -61,6 +61,9 @@ if [ "$role" = review-design ]; then
   has PRODUCT.md; has design/tokens.css
   for s in main empty busy error confirm; do has "design/screens/$s.html"; has "design/png/$s.png"; done
   [ "$fail" = 0 ] || exit 2
+  # A re-review checks the last FAIL list, so the rounds converge. Workers cannot write here.
+  prior="$base/design-gate.prior.md"
+  if [ -f "$rev/REVIEW.md" ] && ! passed "$rev"; then cp -- "$rev/REVIEW.md" "$prior"; fi
   rm -rf -- "$rev" "$approval"
   mkdir -p "$rev" || exit 2
   export_tree "$common" "$tree" "$rev/design" || exit 2
@@ -68,12 +71,18 @@ if [ "$role" = review-design ]; then
   # Exit 0 of detect means no finding.
   "$HOME/.claude/skills/impeccable/scripts/impeccable" detect "$rev/design" >&2 || { echo "ERROR: impeccable detect did not pass on design/" >&2; exit 2; }
   write_catalog "$rev/ANTI-PATTERNS.md"
-  run_reviewer "$rev" design-reviewer-protocol.md "Review the design in the current folder. Read every PNG in design/png first."
+  if [ -f "$prior" ]; then
+    cp -- "$prior" "$rev/PRIOR-REVIEW.md"
+    ask="Re-review the design in the current folder. Read every PNG in design/png first, then PRIOR-REVIEW.md. Follow the re-review rules of your protocol."
+  else
+    ask="Review the design in the current folder. Read every PNG in design/png first."
+  fi
+  run_reviewer "$rev" design-reviewer-protocol.md "$ask"
   echo "== $role $run exit=$code"
   if [ -n "$out" ]; then printf '%s\n' "$out" | head -45; else echo "NO OUTPUT"; tail -20 "$log"; fi
   [ "$code" = 0 ] || exit "$code"
   passed "$rev" || exit 1
-  echo "$tree" > "$approval"; exit 0
+  rm -f -- "$prior"; echo "$tree" > "$approval"; exit 0
 fi
 
 case "$part" in *[!A-Za-z0-9._-]*|'') echo "ERROR: part name must be [A-Za-z0-9._-]" >&2; exit 2 ;; esac

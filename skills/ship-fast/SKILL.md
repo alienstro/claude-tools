@@ -121,9 +121,12 @@ change to `design/`. Do not work around the gate, and do not write the verdict y
    ~/.claude/skills/ship-fast/scripts/spawn-worker.sh review-design <run> opus
    ```
 
-   On `VERDICT: FAIL`, fix each line, render again, commit, and run it again. After 3 FAILs,
-   do not patch again: start the screens over with a simpler layout from the component kit.
-   If no design passes inside the time box, end the run and report the last verdict.
+   On `VERDICT: FAIL`, fix each line, render again, commit, and run it again. The next run is
+   a re-review: it checks the lines of the last FAIL, and fails only for a line that is not
+   fixed or for a new serious problem. New small points go to "Preview: known issues". After
+   3 FAILs, do not patch again: start the screens over with a simpler layout from the
+   component kit. If no design passes inside the time box, end the run and report the last
+   verdict.
 5. UI workers build against these mocks and tokens.
 
 Then split the work:

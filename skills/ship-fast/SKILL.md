@@ -14,7 +14,7 @@ Tell the user this in your first message.
 
 ## Ask no questions
 
-Run from start to end without a question to the user. This rule overrides each skill that you
+After the start check of the next section, run to the end without a question to the user. This rule overrides each skill that you
 load, also when that skill says "ask" or "wait".
 
 - Never ask in any form: no AskUserQuestion, no Orca "Needs you" item or task, no list of
@@ -23,7 +23,20 @@ load, also when that skill says "ask" or "wait".
 - Never ask whether to do a required step. Do it. A required step is never optional, also
   when the time box is short or when it costs more model calls.
 - Make every decision yourself, and the design decisions too: audience, main screen, stack,
-  style, colors, fonts, name and scope. Take the option that is the normal industry practice.
+  style, colors, fonts, name and scope.
+- For each choice, take what most teams use for that job today, unless the user named
+  something else. Use this order:
+  1. What the user said.
+  2. What the repo already uses: its language, framework, package manager (from the lock
+     file), test tool and style.
+  3. What the official docs of the stack recommend.
+  4. The most used option that is still maintained, such as the one with the most downloads
+     or stars and a release in the last 6 months.
+
+  Examples: Ollama for local models, React with Tailwind and shadcn/ui for a web UI, Vitest
+  or pytest for tests, and the official SDK of a service. Do not choose a new, rare or
+  custom option because it is clever. Write each choice and its reason under
+  `## Assumptions`.
 - Write each decision that the user did not make in `PRODUCT.md` under `## Assumptions`. Show
   the list in the final report.
 - If the request gives a design, such as a link, a picture or a style, follow it.
@@ -33,6 +46,29 @@ load, also when that skill says "ask" or "wait".
 - A later request in the same project, such as "make the design better" or "put it on main",
   is part of the run. Run each required step again from the first step that the change
   touches, then `release-check.sh` again.
+
+## Start: get what the run cannot make
+
+Some things only the user can give, such as an API key, an account, a paid service, a device or
+a host with another OS. Without them, the run cannot finish. So get them at the start, never
+in the middle:
+
+1. Before any other work, read the request, `.env.example`, the config files and the code of
+   the providers. List each key, account, service and device that the product needs to run
+   and to pass `ship-verify`.
+2. Check which ones exist already. A key exists if `~/.ship-fast/<repo>/keys.env` sets it.
+   Check only that the name is set. Never print, read out or log the value.
+3. If one is missing, ask once, in one message, for all of them. This is the only question of
+   the run. Name each one, what it is for, and where to get it. Tell the user to write the
+   keys into `~/.ship-fast/<repo>/keys.env` themselves, as `NAME=value` lines, and to run
+   `chmod 600` on it. Ask for test keys with a spend limit, not the user's main keys.
+   > **Warning:** Never ask the user to paste a key in chat. A key in chat stays in the
+   > transcript and in the logs.
+4. Wait for the answer, then check the names again. If the user says to skip one, continue
+   without it: use a fake in the tests, and mark each feature that needs it as not verified,
+   with the reason, in the README.
+
+`spawn-worker.sh verify` loads `keys.env` for the tests. The worker sandbox cannot read it.
 
 ## Required steps
 
@@ -46,6 +82,8 @@ Never skip one of these. `scripts/release-check.sh` refuses the release while on
 5. Each launch asset, the hook GIF and the launch video, made from the current design (Step 5).
 6. `reviews/visual-check.md` with a pass of each item of the visual check (Step 5).
 7. The release files and the CI (Step 6).
+8. A `ship-verify` PASS for the exact tree of the release: each feature claim has an
+   end-to-end test with proof (Step 6).
 
 ## Rules for this workflow
 
@@ -56,7 +94,10 @@ run only. They do not change the user's global rules for other work.
 - Give each `PLAN.md` no more than 8 items.
 - Pass `--model` to each worker. Builders use `sonnet`. Reviewers use `sonnet`, or `opus` for
   auth, money, input to the user's machine, or data migration.
-- Use fake sample data in all code, screenshots and videos.
+- The demo and the screenshots show the real product. It does real work with real tools and
+  services. Record on a clean throwaway environment, such as a fresh browser profile, a test
+  account, a VM or an Xvfb desktop. Use fake data only for personal data, such as names, emails and contacts.
+  Never fake the output of the product. `references/live-proof.md` gives the format.
 - Every screenshot in the README and the launch kit comes from the real app. Never draw a
   screen that the app does not have.
 - Do not push, tag, publish or post anything without the user's explicit yes in chat.
@@ -244,14 +285,19 @@ When a builder exits:
 
 Read `references/freefall-release-kit.md` before Step 2. It records the release format of
 `walidboulanouar/freefall`: the README order, the `Makefile` targets, the asset names, the
-safety files, the CI and the launch post. Steps 2, 5 and 6 follow it. Plan a `shots` part
-and a `release-files` part in Step 2, so that workers build the shot mode, the `Makefile`,
-`CONTRIBUTING.md`, `SECURITY.md`, `.env.example` and the CI in parallel with the product.
+safety files, the CI and the launch post. Steps 2, 5 and 6 follow it. Also read
+`references/live-proof.md`: the live demo, the measured benchmarks, the opt-in live tests and
+the extra release files. Plan a `shots` part and a `release-files` part in Step 2, so that
+workers build the shot mode, the `bench` command, the `Makefile`, `CONTRIBUTING.md`,
+`SECURITY.md`, `.env.example`, the live-proof files and the CI in parallel with the product.
 
 ## Step 5: Make the launch kit (on the host)
 
 > **Caution:** The launch kit runs on the host, not in a worker. The sandbox blocks screen
-> recording and app windows. Close private windows first, and use only fake data on screen.
+> recording and app windows.
+
+> **Caution:** Close private windows and sign out of personal accounts before you record. Use
+> a clean throwaway environment, and show fake data only in place of personal data.
 
 > **Warning:** Do not draw assets with Pillow, canvas primitives or plain shapes. A run on
 > 2026-12-15 made placeholder art that way: hollow-square icons, clipped boxes, missing
@@ -271,7 +317,7 @@ Make these assets. Reuse the existing skills:
 | Asset | How |
 |---|---|
 | App screenshots, light and dark | The app's own shot command if it has one, such as a `--shot NAME` flag or a self-shot module. Otherwise the `do-screenshots` skill |
-| Demo GIF | Record the demo on a fake backdrop, then convert it with `ffmpeg` |
+| Hook GIF | Run `bench` first. Record a live capture of the real product on the clean environment, then convert it with `ffmpeg`. The caption names the apps and at least one measured number from a `runs/` file |
 | Launch video | The `hyperframes` skill, made from the screenshots and the demo script |
 | Hero image and "how it works" diagram | The `archify` or `stack-diagram` skill |
 
@@ -299,10 +345,13 @@ Put the hero, one card and one GIF frame in the final report.
 ## Step 6: Prepare the release
 
 1. Write the README in the order of section 2 of `references/freefall-release-kit.md`. Add
-   a "Preview: known issues" list in the "Roadmap" section.
+   a "Preview: known issues" list in the "Roadmap" section. Run `bench`, and add the
+   "Measured benchmarks" table and the platform status of `references/live-proof.md`. Link
+   each number to its `runs/` file and to the hardware line.
 2. Check that the `Makefile` (section 3), the safety files (section 5) and the CI
    (section 6) exist and work. Run `make help`, `make demo` and `make test` yourself.
-3. Run the release gate. On `RELEASE CHECK: FAIL`, do each missing step, then run it again:
+3. Run the `ship-verify` skill (`~/.claude/skills/ship-verify/SKILL.md`) on the final tree.
+   Then run the release gate. On `RELEASE CHECK: FAIL`, do each missing step, then run it again:
 
    ```bash
    ~/.claude/skills/ship-fast/scripts/release-check.sh <run> <product>

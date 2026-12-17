@@ -57,6 +57,8 @@ cp -R claude-tools/skills/. ~/.claude/skills/
 | `security-scan` | Reviews a PR, a branch or a commit for exploitable security bugs, traces each one from source to sink, and reports a fix. |
 | `writing-maintainable-code` | Applies DRY, SOLID, and reusability, maintainability, testability and scalability. |
 | `ship-fast` | Builds and releases a new product fast: one orchestrator session plans the work, sandboxed `claude -p` workers build the parts in parallel git worktrees, a separate agent reviews each part, then the skill makes a launch kit and a local preview release. Needs the design skills below. |
+| `ship-iterate` | Improves a product that exists, often one that `ship-fast` made: it measures a baseline, chooses up to 6 changes (fixes, improvements, upgrades, optimizations), builds them with the `ship-fast` workers, reviewers and gates, checks for regressions with before/after numbers, and prepares the next version. Needs `ship-fast`. |
+| `ship-verify` | Proves that every feature works before a release: one agent lists each feature claim of the README and the app, the real app runs one end-to-end test for each with proof, and a second agent judges the proof. `release-check.sh` refuses the release until it passes for the exact tree. Needs `ship-fast`. |
 
 ### Design skills for `ship-fast`
 

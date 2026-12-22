@@ -1,6 +1,6 @@
 ---
 name: handoff-issue
-description: Use when the user wants a GitHub issue built in its own Orca worktree by a new agent session. Reads the issue, creates an Orca worktree and branch from the base branch, links the issue, starts a Claude (or Codex) session there with a complete task brief, and checks that the brief arrived. By default the agent ends with /code-review medium --fix, /do-tests, /create-commit and /create-pr. The PR target is the branch that the user names, such as "pr to dev", or else the target from the conversation, the issue or the repository rules. "local" or "no PR" gives a local commit only. Use it when the user says "/handoff-issue", "create a worktree and implement it there", "open a claude session in that worktree", "hand this issue off", "give issue 123 to another agent", "start a worker on this issue", or "handoff and pr to dev", even if they do not say "Orca".
+description: Use when the user wants a GitHub issue built in its own Orca worktree by a new agent session. Reads the issue, creates an Orca worktree and branch from the base branch, links the issue, starts a Claude (or Codex) session there with a complete task brief, and checks that the brief arrived. By default the agent ends with /do-tests, /create-commit, /create-pr and /code-review medium --fix. The PR target is the branch that the user names, such as "pr to dev", or else the target from the conversation, the issue or the repository rules. "local" or "no PR" gives a local commit only. Use it when the user says "/handoff-issue", "create a worktree and implement it there", "open a claude session in that worktree", "hand this issue off", "give issue 123 to another agent", "start a worker on this issue", or "handoff and pr to dev", even if they do not say "Orca".
 ---
 
 # Hand off an issue
@@ -42,7 +42,7 @@ second session runs.
 
 | The user says | Mode | The agent ends with |
 |---|---|---|
-| `/handoff-issue <issues>` | PR (default) | `/code-review <review level> --fix`, `/do-tests`, `/create-commit`, then `/create-pr` to the PR target that you find |
+| `/handoff-issue <issues>` | PR (default) | `/do-tests`, `/create-commit`, `/create-pr` to the PR target that you find, then `/code-review <review level> --fix` while CI runs |
 | `/handoff-issue <issues> and pr to <branch>` | PR | The same steps, to `<branch>` |
 | `/handoff-issue <issues> local`, "no PR" or "do not push" | Local | A local commit. No push, no PR |
 
@@ -155,7 +155,8 @@ You set the level and write it in the brief. A `high` review takes about 8 minut
    brief tells the agent to do. In PR mode, name the PR target and the rule that chose it,
    and say if CI runs for that target (see "Does CI run on the PR target?").
    Tell the user that the agent pushes and opens the PR by itself, and that you watch the CI
-   checks after the PR opens (step 11).
+   checks after its final report (step 11). Tell the user not to merge before that report: the
+   PR opens before its code review ends.
 11. **Watch the agent, then the CI checks.** Do not stop after the report. Each watch is one
    background Bash command (`run_in_background: true`). It uses no tokens until it exits. Do
    not poll the agent or the checks yourself.
@@ -225,7 +226,7 @@ You set the level and write it in the brief. A `high` review takes about 8 minut
 12. **After the merge, run `/close-issue`.** When the user says "merge it" and you merge the
    PR, run the `close-issue` skill for the PR at once. Do not close the issue with a plain
    `gh issue close`. Only the skill removes the worktree and stops its agent. A plain close
-   left worktrees behind in Orca.
+   left three worktrees in Orca in one day.
 
 ## Brief format
 
@@ -250,6 +251,9 @@ Before you change code, list the existing behaviour that the change can affect: 
 of each function that you change, the state that they share, and the user texts that they show.
 Run the tests of those parts first, so that you know that they pass before your change.
 If a page shows the change, take its Before shot before your first edit. /create-pr uses it again.
+Stop each browser check after 60 seconds: set the timeout of the command. Split a longer check into
+parts. When a check reaches the limit, first check that the local app still runs. Do not only run
+the check again. The start of the local app is not a browser check, so it can take longer.
 Write one test for each "Done when" item. For a bug, the test must fail before the fix.
 Search the repository for the same problem in other places: each platform, channel, role and
 flow that has the same logic. Fix the shared code one time. If you do not fix a place, name it
@@ -274,27 +278,31 @@ Do not push and do not open a PR.
 ### Ending: PR mode
 
 ```text
-When the work is done, do these five steps in this order:
-1. Run `git add -N .` so that the review sees new files. Then run /code-review <review level> --fix.
+When the work is done, do these five steps in this order. The PR opens before the review, so
+that CI runs during the review:
+1. Run /do-tests. It checks the code that you changed and the tests that read it. If a
+   check fails, fix it, and run /do-tests again. Do not go to step 2 while a check fails.
+2. Run /create-commit on branch <branch>. Use no AI attribution trailer.
+   When the change touches a build file, a container file, a deploy workflow, an installer
+   or a new entry point of the app, run /do-ci now, after the commit, because /do-ci tests
+   only the last commit. If it fails, fix it one time, commit again, and report the result.
+3. Run /create-pr with the base branch <PR target>. The user approved the push and the PR
+   to <PR target> in advance: this brief is that approval, so do not stop to ask for it.
+   This is a pre-approved run: obey "Pre-approved run" of /create-pr.
+   Use no AI attribution line in the PR body. Do not open a draft: CI can skip a draft.
+   Do not merge the PR.
+4. Run /code-review <review level> <PR number> --fix at once. Do not wait for CI.
    Fix each finding that it reports. Skip a false finding, and give the reason in the report.
    Do not ask the user which findings to fix. One review round only. Raise the level to `high` when
    your diff adds, changes or removes logic for money, credit, sign-in, permissions,
    concurrency, a data migration or the states of a flow. Never lower the level.
-2. Run /do-tests. It checks the code that you changed and the tests that read it. If a
-   check fails, fix it, and run /do-tests again. Do not go to step 3 while a check fails.
-3. Run /create-commit on branch <branch>. Use no AI attribution trailer.
-   When the change touches a build file, a container file, a deploy workflow, an installer
-   or a new entry point of the app, run /do-ci now, after the commit, because /do-ci tests
-   only the last commit. If it fails, fix it one time, commit again, and report the result.
-4. Run /create-pr with the base branch <PR target>. The user approved the push and the PR
-   to <PR target> in advance: this brief is that approval, so do not stop to ask for it.
-   This is a pre-approved run: obey "Pre-approved run" of /create-pr.
-   Use no AI attribution line in the PR body.
-5. Write the final report as soon as the PR opens. Do not wait for the CI checks and do not
-   read them: the person who started you watches them. If they send you a message that a
-   check failed, fix it, run /do-tests, commit, push, and write the final report again.
+   If the review changed a file, run /do-tests, commit, and push one time with all the fixes.
+   If a fix makes the PR description false, correct the description.
+5. Write the final report after the review ends and its fixes are pushed. Do not wait for the
+   CI checks and do not read them: the person who started you watches them. If they send you a
+   message that a check failed, fix it, run /do-tests, commit, push, and write the final report again.
 If /do-tests still fails after two fix rounds, do not push. Commit the work, and
-report the failed check and its output.
+report the failed check and its output. If the PR is open, give its link and say that it is not ready.
 ```
 
 ### Final report
@@ -335,9 +343,11 @@ Change other rules only when the user asks.
 | The brief holds a complete plan with code | The agent copies a plan that does not match the code | Give the goal, the files and the limits |
 | `--base-branch` set to the current branch | The work stacks on an unrelated branch | Use the PR target, or the repository base ref in Local mode |
 | No `--issue` | Orca does not link the worktree to the issue | Pass `--issue <number>` |
-| The watch reads `orca terminal read` | A chat session has no terminal, so the watch sees the end late or never (in one run, 6.9 min late) | Use the step 11a watch on `orca agent list` |
-| The worker waits for CI before its report | The PR link comes 6-9 min late, and each wait wakes the model | The worker reports at PR open; you run the step 11b watch |
+| The watch reads `orca terminal read` | A chat session has no terminal, so the watch sees the end late or never (6.9 min late in one run) | Use the step 11a watch on `orca agent list` |
+| The worker waits for CI before its report | The PR link comes 6-9 min late, and each wait wakes the model | The worker reports after its review; you run the step 11b watch |
 | The launch reply is lost and you run the command again | Two agents work on one issue | Use `--retry-launch <operationId>` |
+| The review runs before the PR opens | CI (about 8 min) starts only after the review | Open the PR first, then review while CI runs |
+| A browser check has no time limit | The check hangs after the local app stops (5 min lost in one run) | Keep the 60-second line in the brief |
 | You stop after the report | The user must ask "is it done?" | Run the step 11 watch until it exits |
 | You poll the agent or the checks yourself every minute | Each check uses tokens and context | Run the watch as one background command |
 | PR mode with no approval line in the brief | `/create-pr` stops to confirm the base, and the agent waits for nobody | Keep the "approved in advance" line |

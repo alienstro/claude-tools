@@ -16,8 +16,8 @@ For EACH issue:
    Then write the case matrix of the issue (test-cases.md, section 4) before any test: the happy path as the new user
    and as the power user, each acceptance box, each branch of the diff, and an edge row or a "Not applicable" reason
    for each area of section 2.
-3. Run the covering regression test files ONE at a time, with one worker and a memory cap. Use the test command
-   from team.local.md, for example `NODE_OPTIONS=--max-old-space-size=1024 npx tsx --test --test-concurrency=1 tests/<file>.test.ts`.
+3. Run the covering regression test files at most 2 at a time, because other agents run, with a memory cap. Use the test command
+   from team.local.md, for example `NODE_OPTIONS=--max-old-space-size=1024 npx tsx --test --test-concurrency=2 tests/<file>.test.ts`.
    Capture the summary lines (tests/pass/fail/skipped). If a shell hook hides the output, prefix the command with `rtk proxy`.
 4. Where the behavior shows live with READ-ONLY actions, prove it: an unsigned webhook POST that answers 401,
    an invalid request that answers 400, counts from a read-only SQL query, log lines.

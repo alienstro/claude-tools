@@ -21,7 +21,7 @@ Show the user a UI change as a real screenshot of the page, not as a description
 1. **Find what changed.** Run `git diff <base>...HEAD --stat` and find the UI text, the values or the components that changed. Write down the "before" value of each one from the base commit. That gives the "Before" column.
 2. **Find the page.** Search for the component or the text with `git grep`. Find the route, the tab and the data source of the page. If this skill has a file for the repository in `references/`, such as `references/<repo>.local.md`, read it first. Keep a `*.local.md` file out of a public repository.
 3. **Check the data path before the browser.** Call the API of the page with `curl` and the local session. A `503` or `401` answer tells you what is missing faster than a browser does.
-4. **Start the smallest topology.** Start only the app that serves the page. Give it a scratch database when it needs one (`createdb <name>`, then apply the migrations). Set a larger heap on an 8 GB machine: `NODE_OPTIONS=--max-old-space-size=4096`.
+4. **Start the smallest topology.** Start only the app that serves the page. Give it a scratch database when it needs one (`createdb <name>`, then apply the migrations). Set a larger heap, because the default `NODE_OPTIONS` of this machine is 512 MB: `NODE_OPTIONS=--max-old-space-size=4096`.
 5. **Set up Playwright one time per session.** Install `playwright-core` in the scratchpad, not in the repository:
 
    ```sh

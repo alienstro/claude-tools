@@ -15,13 +15,34 @@ Run the checks of the repository and report the real result. Every run ends with
 ## Setup (both modes)
 
 1. Set the Node memory ceiling for each step. The ceiling applies to each Node process, and it does not reserve memory. The default `NODE_OPTIONS` of this machine is 512 MB, and the build dies at that size.
-   - Tests: `NODE_OPTIONS=--max-old-space-size=1024`. One test file uses at most about 170 MB, so 1 runaway file stays near 1 GB.
+   - Tests: `NODE_OPTIONS=--max-old-space-size=1024`. One test file uses at most about 170 MB, so 4 files at a time use about 700 MB.
    - Typecheck and build: `NODE_OPTIONS=--max-old-space-size=2048`. A typecheck can use about 500 MB and a build more than 1 GB, and only one runs at a time.
    - Set the value on each command, for example `NODE_OPTIONS=--max-old-space-size=1024 <test command>`, so a test run does not get the larger ceiling.
 
+2. Set the number of test files that run at the same time: 4, or 2 when other agents run on this machine. The machine has 16 GB of memory. `<N>` below is this number.
+
+## Find the base branch (both modes)
+
+`<base>` is the branch that the pull request goes to. Take the first match:
+
+1. The branch that the user or the brief names, as `origin/<branch>`.
+2. The base of the open pull request: `gh pr view --json baseRefName -q .baseRefName`, as `origin/<branch>`.
+3. The nearest target branch. This command compares `HEAD` with each branch that recent pull requests went to:
+
+   ```bash
+   git fetch -q origin; me=$(git branch --show-current)
+   gh pr list --state merged --limit 60 --json baseRefName -q '.[].baseRefName' | sort -u | while read -r b; do
+     [ "$b" != "$me" ] && git rev-parse -q --verify "origin/$b" >/dev/null && echo "$(git rev-list --count "origin/$b..HEAD") origin/$b"
+   done | sort -n | head -3
+   ```
+
+   The first line is the base. Two branches with the same count give the same changed files in most cases: then use `origin/dev`.
+
+Do not assume `dev`, and do not use the local branch, because it can be old. A branch from a second integration branch showed 1,536 changed files against `dev`, and 2 against its real base. Name the base in the report. When more than about 100 files show as changed, check the base again before you run a test.
+
 ## Changed mode
 
-1. Find the base branch: `dev` if it exists, else `main`. Get the changed files:
+1. Find the base branch (see "Find the base branch"). Get the changed files:
    `git diff --name-only $(git merge-base HEAD <base>)` plus `git ls-files --others --exclude-standard`.
    Remove deleted files, generated files, `dist/` and lockfiles from the list.
 2. Find the tests to run, and group them by package (the nearest `package.json`):
@@ -31,9 +52,9 @@ Run the checks of the repository and report the real result. Every run ends with
    - Each guard test: a test that reads the source files as text, such as a banned word check or a style check. Any changed file can fail it, so run it on each run. Find these tests in `AGENTS.md`, or search the test files for a read of the source tree.
    - When the diff changes a prompt, an instruction file or a tool description, and the repository has an eval set: run the eval cases of that part, and add one case for this change. If the repository has no eval set, name the change as `(not tested)` in the report. A unit test does not prove the behaviour of a model.
 3. Read the `test` script of each package to find its runner. Run only the selected files with that runner:
-   - `node --test` or `tsx --test`: pass the files in place of the glob, keep every flag and `--import` of the script.
-   - Jest: use `--runTestsByPath <files>`, and keep `--config` and `--selectProjects`. Without `--runTestsByPath`, Jest can run the whole suite.
-   - Vitest: `pnpm exec vitest run <files>`.
+   - `node --test` or `tsx --test`: pass the files in place of the glob, keep every flag and `--import` of the script. Put `--test-concurrency=<N>` directly after `--test`, because Node ignores it after the file names.
+   - Jest: use `--runTestsByPath <files>`, and keep `--config` and `--selectProjects`. Keep the `--maxWorkers` of the script, because its tests can share a database. Without `--runTestsByPath`, Jest can run the whole suite.
+   - Vitest: `pnpm exec vitest run <files> --maxWorkers=<N>`.
 4. Run the lint only on the changed files, inside each package: `pnpm exec eslint <files>`. If the repository uses Prettier, also run `pnpm exec prettier --check <files>`.
 5. Run the typecheck of each changed package (the `typecheck` script, or `tsc --noEmit`). A typecheck cannot check only one file, so filter the output to the changed files. Also report the other errors, and say if they also occur on the base branch.
 6. If a changed package is a dependency of other packages and has a `build` script, build it before you test the packages that import it. Otherwise they test the old `dist/`.
@@ -46,9 +67,9 @@ Use Turbo with limits. Turbo runs only the packages that the branch changes and 
 2. Run the lint on the whole repository: `pnpm run lint`. The lint is not a Turbo task.
 3. Run the typecheck and the build of the affected packages, one task at a time. Use the task names from the `verify` script, for example:
    `NODE_OPTIONS=--max-old-space-size=2048 pnpm exec turbo run typecheck build:eve --filter='...[<merge-base>]' --concurrency=1`
-4. Run the tests of the affected packages, one package and one file at a time:
-   `TEST_CONCURRENCY=1 NODE_OPTIONS=--max-old-space-size=1024 pnpm exec turbo run test --filter='...[<merge-base>]' --concurrency=1`
-   This works only when each `test` script reads `TEST_CONCURRENCY`. If a script does not, run that package by hand with its runner's 1-file flag.
+4. Run the tests of the affected packages, `<N>` files at a time:
+   `TEST_CONCURRENCY=<N> NODE_OPTIONS=--max-old-space-size=1024 pnpm exec turbo run test --filter='...[<merge-base>]' --concurrency=1`
+   This works only when each `test` script reads `TEST_CONCURRENCY`. If a script does not, run that package by hand with the flag of its runner (see Changed mode step 3).
 5. Do not remove a package from the list that Turbo selects. A change to a root file, such as the lockfile, can select every package, and that is correct.
 6. Read the Turbo summary lines `Tasks: N successful, N total` and `Cached: N cached`, and the runner summary of each package, such as `ℹ pass N` / `ℹ fail 0`. Turbo replays the log of a cached task, so a cached package also shows its runner summary.
 7. If `TURBO_CACHE_DIR` is not set, a new worktree starts with an empty cache. The filter still skips the packages that the branch does not affect.
@@ -89,7 +110,7 @@ The table shows what the branch changes for a user, an admin, or a caller, and w
 
 Fill the table with these rules:
 
-- **Base:** use the base branch of Changed mode step 1 in both modes: `dev` if it exists, else `main`. Get the merge base with `git merge-base HEAD <base>`.
+- **Base:** use the branch from "Find the base branch" in both modes. Get the merge base with `git merge-base HEAD <base>`.
 - **Rows:** find each changed behaviour in the diff from the merge base to the working tree: `git diff <merge-base>`, plus each untracked file from `git ls-files --others --exclude-standard`. Do not use `git diff <merge-base>...HEAD`, because it misses changes that are not committed. Use up to 8 rows. Put the most important behaviour first.
 - **No changes:** if the branch has no changes against the base, write one row that says so, such as `| Branch | Same as dev | No change |`.
 - **First column:** name the screen, the setting, the message, or the action in plain words. Do not use a file name or a code name.
@@ -103,5 +124,5 @@ Fill the table with these rules:
 
 - Always end the run with the report and the "Before / Now" table in the chat, before any other step. This applies to each call, with no exception (see "Report").
 - Do not skip a failed test, and do not edit a test to make it pass without telling the user.
-- Do not start a dev server or more than one process at the same time.
+- Do not start a dev server. Run one check at a time.
 - Do not commit or push. Use `/create-commit` and `/create-pr` for that.

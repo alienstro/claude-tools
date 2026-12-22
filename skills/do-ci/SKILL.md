@@ -33,7 +33,7 @@ This skill removes each of them. It is slower than `/do-tests`, because it insta
    - A lockfile error is a CI failure. Report it. Do not fix it with a plain install.
 6. Run the other steps in the order of the workflow, one at a time. Set `CI=true` and the `env` of the job on each step. Keep the limits from Setup:
    - Turbo: add `--force`. `--force` runs each task again and does not replay the cache.
-   - Tests: if the test script reads a concurrency variable, such as `TEST_CONCURRENCY`, set it to `1` and keep the step as it is. Otherwise run the test script of each package, one package at a time, with the 1-file limit from Setup step 3.
+   - Tests: if the test script reads a concurrency variable, such as `TEST_CONCURRENCY`, set it to `4` (`2` when other agents run) and keep the step as it is. Otherwise run the test script of each package, one package at a time, with the same limit through the flag of its runner.
    - Skip a step that deploys, publishes, pushes, uploads or needs a secret. Name each skipped step in the report.
 7. CI stops at the first failed step. Run the later steps too, but mark them "after a failure", so the report gives the CI result and the full picture.
 8. Remove the worktree at the end, also when a step fails: `git worktree remove --force <scratchpad>/ci`.
@@ -54,7 +54,7 @@ Always show the report in the chat: when the run passes, when a step fails, and 
 
 After the step table, write a table of what the branch changes, under the heading `### Before / Now`, with the header row `| | Before this change | Now (tested) |`.
 
-- Base: `dev` if it exists, else `main`. Get the merge base with `git merge-base HEAD origin/<base>`, and read the changes with `git diff <merge-base> HEAD`.
+- Base: find it with "Find the base branch" in `../do-tests/SKILL.md`. Do not assume `dev`. Get the merge base with `git merge-base HEAD <base>`, and read the changes with `git diff <merge-base> HEAD`.
 - Use one row for each changed behaviour, up to 8 rows, the most important first.
 - First column: name the screen, the setting, the message or the action in plain words, not a file name or a code name.
 - Before: read the old behaviour from the merge base, with `git show <merge-base>:<file>`. Write `—` when the thing did not exist.

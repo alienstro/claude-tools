@@ -60,7 +60,7 @@ For a single issue with no board, skip the status move and post only the comment
 - **Do not change shared data that you do not own.** Use read-only checks, or test data that you make and name `qa<issue>`. List all test data for the user at the end.
 - **Never act on a production target.** `team.local.md` names the test targets and the production targets that look the same.
 - **Never capture or upload a secret.** Look at the whole window before the first shot. Crop each shot to the region under test.
-- **Respect the machine.** One test file at a time, one worker, a memory cap. One GUI test at a time on one desktop.
+- **Respect the machine.** Use the test limits of `team.local.md` and a memory cap. With no limit there, run at most 4 test files at a time, or 2 when other agents run. One GUI test at a time on one desktop.
 - **Subagents only when the user allows them.** If the user's rules forbid them, ask first. With a yes, run no more than 3 at a time, and never give them GUI work on your desktop.
 - Quote each reply and each value exactly. Write in the style that the user's rules ask for.
 

@@ -49,6 +49,9 @@ cp -R claude-tools/skills/. ~/.claude/skills/
 | `qa-e2e` | Tests one issue or a board column end to end on a live environment and posts the results. |
 | `qa-issue-ui` | Checks a fixed issue on a staging site in a real browser and blocks each write request. |
 | `qa-issue-api` | Checks a backend fix on staging with real read-only requests and reports the proof. |
+| `qa-orca-browser` | Tests a fixed issue on staging in the Orca built-in browser, posts the proof on the issue and ticks each checklist box that passed. |
+| `test-steps` | Writes short manual test steps for an issue or a PR in simple words. |
+| `show-bug` | Shows a bug as one picture, with the wrong result beside the correct result, and explains it in simple words. Needs Pillow. |
 | `verify-workflows` | Proves that a feature works across real systems, not only mocks. |
 | `handoff-summary` | Writes a handoff document so that a new session can continue the work. |
 | `handoff-issue` | Starts a new agent session on a GitHub issue in its own Orca worktree. |
@@ -80,7 +83,7 @@ Caution: `impeccable` downloads a compiled engine from its GitHub releases on th
 
 `create-issue`, `issues-version`, `handoff-issue`, `handoff-task`, `qa-e2e`, `qa-explore`, `qa-issue-api`, `qa-issue-ui` and `qa-stories` need the values of your team: the owner, the repository, the project board and its ids. Put these values in a `team.local.md` file in the skill folder. The skill reads this file first. When the file does not exist, the skill asks you for the values.
 
-`do-screenshots` reads `references/<repo>.local.md` for the steps that start your app. `qa-issue-ui` and `qa-issue-api` read `references/<project>.local.md` for the site URLs, the write paths and the safe test data.
+`do-screenshots` reads `references/<repo>.local.md` for the steps that start your app. `qa-issue-ui` and `qa-issue-api` read `references/<project>.local.md` for the site URLs, the write paths and the safe test data. `qa-orca-browser` reads `references/<site>.local.md` for the staging URL, the test account and the evidence place.
 
 Git ignores each `*.local.md` file, so your private values stay on your machine.
 

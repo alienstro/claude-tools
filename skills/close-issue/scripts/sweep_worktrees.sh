@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 # Remove each Orca worktree of the named repositories whose PR merged, or whose linked issue is
 # closed with no open PR. remove_worktree.sh does the safety checks for each one.
-# Usage: sweep_worktrees.sh [--dry-run] <owner/repo>...
-# Prints one line for each worktree that it removes or keeps. Exit 0 always; read the lines.
+# Usage: sweep_worktrees.sh [--dry-run] <owner/repo>... (the flag works in any position)
+# Prints one line for each worktree that it removes or keeps. Exit 2: a wrong argument, and nothing
+# is removed. Else exit 0; read the lines.
 set -uo pipefail
-dry=; [ "${1:-}" = --dry-run ] && { dry=1; shift; }
+# This script deletes folders, so an argument that it does not know stops it before any removal.
+usage() { echo "sweep: $1. Usage: sweep_worktrees.sh [--dry-run] <owner/repo>..." >&2; exit 2; }
+dry= repos=" "
+for a in "$@"; do
+  case $a in
+    --dry-run) dry=1 ;;
+    -* | */*/* | */ | /*) usage "unknown argument '$a'" ;;
+    */*) repos+="$a " ;;
+    *) usage "unknown argument '$a'" ;;
+  esac
+done
+[ "$repos" != " " ] || usage "name one repository or more"
 here=$(cd "$(dirname "$0")" && pwd)
-repos=" $* "
 
 # Orca lists a worktree more than one time; keep one row for each path, with its linked issue.
 orca worktree list --json | jq -r '

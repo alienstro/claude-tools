@@ -10,11 +10,11 @@ merged. Move the issue to "For Testing" on the project board.
 
 ## Why this skill exists
 
-GitHub reads `Closes #N` only in a PR to the **default branch**. This team merges feature PRs
-into `dev`, and the default branch is `main`. So GitHub does not close the issue, and it does
-not fill the "closing issues" link of the PR. The `#N` text still makes a cross-reference, and
+GitHub reads `Closes #N` only in a PR to the **default branch**. Many teams merge feature PRs
+into another branch, such as `dev`, and the default branch is `main`. So GitHub does not close
+the issue, and it does not fill the "closing issues" link of the PR. The `#N` text still makes a cross-reference, and
 the `issues-version` skill reads that cross-reference to find the release of each issue. This
-skill does by hand what GitHub does not do for `dev`.
+skill does by hand what GitHub does not do for that branch.
 
 ## Inputs
 
@@ -144,8 +144,9 @@ skill does by hand what GitHub does not do for `dev`.
    bash ~/.claude/skills/close-issue/scripts/sweep_worktrees.sh <owner>/<name> [<owner>/<name>...]
    ```
 
-   - Name the PR's repository. Also name each repository that the user's memory or rules name
-     for a close, such as an app repository and its API repository.
+   - Name the PR's repository. Also name each repository that `team.local.md` in this skill
+     folder, or the user's memory or rules, name for a close, such as an app repository and its
+     API repository.
    - Add `--dry-run` first when the user wants to see the list before the removal.
    - Each line ends with the result of `remove_worktree.sh`. Treat exit 2 and exit 3 as in
      step 8.

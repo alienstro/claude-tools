@@ -85,6 +85,8 @@ Caution: `impeccable` downloads a compiled engine from its GitHub releases on th
 
 `do-screenshots` reads `references/<repo>.local.md` for the steps that start your app. `qa-issue-ui` and `qa-issue-api` read `references/<project>.local.md` for the site URLs, the write paths and the safe test data. `qa-orca-browser` reads `references/<site>.local.md` for the staging URL, the test account and the evidence place.
 
+`close-issue` reads an optional `team.local.md` for the deploy branch and the other repositories whose leftover worktrees it removes.
+
 Git ignores each `*.local.md` file, so your private values stay on your machine.
 
 ## Global `CLAUDE.md`
